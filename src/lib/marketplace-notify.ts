@@ -34,12 +34,13 @@ export async function notifyUserWithEmail(opts: NotifyOpts) {
     if (!user?.email) return;
 
     const base = getAppUrl();
-    await sendTemplateEmail(opts.emailKey, user.email, {
+    // Fire-and-forget: never make the user's request wait on SMTP.
+    void sendTemplateEmail(opts.emailKey, user.email, {
       userName: user.name.split(" — ")[0] ?? user.name,
       appUrl: base,
       actionUrl: opts.link ? `${base}${opts.link.startsWith("/") ? "" : "/"}${opts.link}` : base,
       ...opts.emailVars,
-    });
+    }).catch((err) => console.error("[MARKETPLACE_NOTIFY_EMAIL]", err));
   } catch (err) {
     console.error("[MARKETPLACE_NOTIFY_EMAIL]", err);
   }
