@@ -228,6 +228,10 @@ async function sendEmail({ to, subject, html, text }: SendOptions) {
     port: smtp.port,
     secure: smtp.secure,
     auth: { user: smtp.user, pass: smtp.pass },
+    // Default is 2 minutes; an unreachable SMTP host otherwise hangs the request.
+    connectionTimeout: 8000,
+    greetingTimeout: 8000,
+    socketTimeout: 15000,
   });
 
   const plain = text?.trim() || htmlToText(html);
