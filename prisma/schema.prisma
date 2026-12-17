@@ -175,6 +175,10 @@ model User {
   serviceRequests    ServiceRequest[] @relation("ClientRequests")
   sentMessages       Message[]        @relation("MessageSender")
 
+  /// Trader's own team (My Team page). Empty teamRoles = use default roles.
+  teamMembers        TraderTeamMember[]
+  teamRoles          String[]
+
   /// Marketplace (quotes / jobs)
   postedJobs         MarketplaceJob[] @relation("JobClient")
   jobInvitations     JobInvitation[]  @relation("InvitationTrader")
@@ -1342,4 +1346,22 @@ model AuditLog {
   @@index([entity, entityId])
   @@index([createdAt])
   @@map("audit_log")
+}
+
+model TraderTeamMember {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  traderId  String   @db.ObjectId
+  name      String
+  role      String
+  phone     String   @default("")
+  email     String   @default("")
+  /// "active" | "on_leave"
+  status    String   @default("active")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  trader User @relation(fields: [traderId], references: [id], onDelete: Cascade)
+
+  @@index([traderId])
+  @@map("trader_team_members")
 }
