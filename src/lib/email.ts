@@ -209,7 +209,43 @@ async function getSmtpConfig(): Promise<SmtpRuntime | null> {
   });
 }
 
+/** HTTPS email API — used where the host blocks SMTP (e.g. Railway Hobby). */
+async function sendViaResend(apiKey: string, { to, subject, html, text }: SendOptions) {
+  const envFrom = (process.env.EMAIL_FROM ?? "").trim();
+  if (!envFrom.includes("@")) {
+    return { success: false, message: "EMAIL_FROM is not set (required with RESEND_API_KEY)" };
+  }
+  const from = envFrom.includes("<") ? envFrom : `${appName} <${envFrom}>`;
+
+  try {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ from, to, subject, html, text: text?.trim() || htmlToText(html) }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (res.ok) return { success: true };
+
+    const body = (await res.json().catch(() => null)) as { message?: string } | null;
+    const message = body?.message ?? `Resend request failed (${res.status})`;
+    console.error("[EMAIL] Resend send failed", res.status, message);
+    return { success: false, message };
+  } catch (err) {
+    console.error("[EMAIL] Resend send failed", err);
+    return {
+      success: false,
+      message: err instanceof Error ? err.message : "Failed to send email",
+    };
+  }
+}
+
 async function sendEmail({ to, subject, html, text }: SendOptions) {
+  const resendKey = process.env.RESEND_API_KEY?.trim();
+  if (resendKey) return sendViaResend(resendKey, { to, subject, html, text });
+
   const smtp = await getSmtpConfig();
 
   if (!smtp) {
@@ -374,8 +410,8 @@ export async function sendVerificationEmail(email: string, token: string) {
 }
 
 export async function sendPasswordResetEmail(email: string, token: string, userName = "there") {
-  const resetUrl = `${getAppUrl()}/reset-password?token=${token}`;
-  await sendTemplateEmail("password_reset", email, {
+  const resetUrl = `${getAppUrl()}/reset-password?token=${encodeURIComponent(token)}`;
+  return sendTemplateEmail("password_reset", email, {
     userName,
     resetUrl,
   });
@@ -405,6 +441,14 @@ export async function sendWelcomeEmail(name: string, email: string) {
 }
 
 export async function testSmtpConnection() {
+  if (process.env.RESEND_API_KEY?.trim()) {
+    return {
+      success: true,
+      message:
+        "Email is sent through Resend (RESEND_API_KEY is set), so SMTP settings are not used. This check does not send a test email.",
+    };
+  }
+
   const smtp = await getSmtpConfig();
   if (!smtp) return { success: false, message: "No SMTP configured. Save settings first." };
 
