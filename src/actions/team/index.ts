@@ -7,7 +7,7 @@ import { UserRole } from "@/generated/prisma";
 import { revalidatePath } from "next/cache";
 import { DEFAULT_TEAM_ROLES } from "@/lib/team-roles";
 
-// Every query is scoped by the signed-in trader's id — never trust an id from the client alone.
+// Every query is scoped by the signed-in trader's id â€” never trust an id from the client alone.
 
 const memberSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(100),
@@ -154,7 +154,7 @@ export async function renameTeamRoleAction(oldName: string, newName: string) {
 export async function deleteTeamRoleAction(name: string) {
   const traderId = await requireTraderId();
   const inUse = await prisma.traderTeamMember.count({ where: { traderId, role: name } });
-  if (inUse) return fail("Cannot delete — role is in use");
+  if (inUse) return fail("Cannot delete â€” role is in use");
 
   const roles = await getRoles(traderId);
   const next = roles.filter((r) => r !== name);
