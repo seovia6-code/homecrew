@@ -76,7 +76,7 @@ const NAV_SECTIONS = [
 ];
 
 interface ContractorSidebarProps {
-  user: { name?: string | null; email?: string | null };
+  user: { name?: string | null; email?: string | null; image?: string | null };
   onClose?: () => void;
   /** Google traders must set postcode before navigating */
   locked?: boolean;
@@ -182,8 +182,13 @@ export function ContractorSidebar({ user, onClose, locked = false }: ContractorS
       {/* User card */}
       <div className="p-3 border-t border-gray-100 shrink-0">
         <div className="flex items-center gap-3 px-2 py-2 rounded-xl hover:bg-gray-50 transition-colors">
-          <div className="w-8 h-8 bg-orange-500 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0">
-            {initials}
+          <div className="w-8 h-8 bg-orange-500 rounded-full flex items-center justify-center overflow-hidden text-white text-xs font-bold shrink-0">
+            {user.image ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={user.image} alt="" className="h-full w-full object-cover" />
+            ) : (
+              initials
+            )}
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-sm font-semibold text-gray-900 truncate">{user.name?.split(" — ")[0] ?? user.name}</p>

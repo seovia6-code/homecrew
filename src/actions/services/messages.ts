@@ -8,10 +8,7 @@ import { uploadMessageAttachment } from "@/lib/upload";
 import { sendTemplateEmail } from "@/lib/email";
 import { getAppUrl } from "@/lib/app-url";
 import { createNotification } from "@/lib/notifications";
-import {
-  contactDetailsBlockedMessage,
-  containsContactDetails,
-} from "@/lib/chat-contact-guard";
+import { contactDetailsBlockedMessage, containsContactDetails } from "@/lib/chat-contact-guard";
 
 const CHAT_ALLOWED: ServiceRequestStatus[] = [
   ServiceRequestStatus.PENDING,
@@ -52,8 +49,6 @@ function revalidateChat(requestId: string) {
   revalidatePath(`/construction/messages/${requestId}`);
   revalidatePath("/customer/messages");
   revalidatePath("/construction/messages");
-  revalidatePath("/customer/requests");
-  revalidatePath("/construction/requests");
 }
 
 export async function sendMessageAction(formData: FormData) {
@@ -106,7 +101,7 @@ export async function sendMessageAction(formData: FormData) {
     };
   }
 
-  await prisma.message.create({
+  const created = await prisma.message.create({
     data: {
       body: text,
       serviceRequestId: requestId,
@@ -116,18 +111,12 @@ export async function sendMessageAction(formData: FormData) {
   });
 
   const isClientSender = result.isClient;
-  const recipient = isClientSender
-    ? result.req.service.contractor
-    : result.req.client;
-  const senderName = isClientSender
-    ? result.req.client.name
-    : result.req.service.contractor.name;
+  const recipient = isClientSender ? result.req.service.contractor : result.req.client;
+  const senderName = isClientSender ? result.req.client.name : result.req.service.contractor.name;
   const messagesUrl = isClientSender
     ? `${getAppUrl()}/construction/messages/${requestId}`
     : `${getAppUrl()}/customer/messages/${requestId}`;
-  const preview =
-    text ||
-    (attachment ? `📎 ${attachment.attachmentName}` : "New message");
+  const preview = text || (attachment ? `📎 ${attachment.attachmentName}` : "New message");
 
   void sendTemplateEmail("new_message", recipient.email, {
     recipientName: recipient.name,
@@ -148,5 +137,18 @@ export async function sendMessageAction(formData: FormData) {
   });
 
   revalidateChat(requestId);
-  return { success: true as const };
+  return {
+    success: true as const,
+    messageData: {
+      id: created.id,
+      body: created.body,
+      createdAt: created.createdAt,
+      senderId: created.senderId,
+      attachmentUrl: created.attachmentUrl,
+      attachmentName: created.attachmentName,
+      attachmentMime: created.attachmentMime,
+      attachmentSize: created.attachmentSize,
+      sender: { id: userId, name: senderName, role },
+    },
+  };
 }

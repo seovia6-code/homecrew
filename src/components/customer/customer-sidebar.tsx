@@ -46,7 +46,7 @@ const NAV_SECTIONS = [
 ];
 
 interface CustomerSidebarProps {
-  user: { name?: string | null; email?: string | null };
+  user: { name?: string | null; email?: string | null; image?: string | null };
   onClose?: () => void;
 }
 
@@ -141,8 +141,13 @@ export function CustomerSidebar({ user, onClose }: CustomerSidebarProps) {
       {/* User card */}
       <div className="p-3 border-t border-gray-100 shrink-0">
         <div className="flex items-center gap-3 px-2 py-2 rounded-xl hover:bg-gray-50 transition-colors">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0B2A4A] text-xs font-bold text-white">
-            {initials}
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#0B2A4A] text-xs font-bold text-white">
+            {user.image ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={user.image} alt="" className="h-full w-full object-cover" />
+            ) : (
+              initials
+            )}
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-sm font-semibold text-gray-900 truncate">{user.name}</p>

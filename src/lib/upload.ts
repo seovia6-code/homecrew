@@ -115,6 +115,37 @@ export async function uploadJobPhoto(
   }
 }
 
+const PROFILE_PHOTO_MAX_BYTES = 2 * 1024 * 1024;
+const PROFILE_PHOTO_MIME = new Set(["image/jpeg", "image/png", "image/webp"]);
+
+export async function uploadProfilePhoto(
+  file: File,
+  userId: string
+): Promise<{ success: true; file: UploadedFile } | { success: false; message: string }> {
+  if (!file || file.size === 0) return { success: false, message: "Choose a photo first." };
+  if (file.size > PROFILE_PHOTO_MAX_BYTES) {
+    return { success: false, message: "Photo must be under 2 MB." };
+  }
+  if (!PROFILE_PHOTO_MIME.has(file.type)) {
+    return { success: false, message: "Only JPG, PNG or WebP photos are allowed." };
+  }
+
+  // Railway's disk is wiped on every deploy, so local files would vanish.
+  if (!hasCloudinary()) {
+    return { success: false, message: "Photo upload is not configured. Please contact support." };
+  }
+
+  try {
+    return {
+      success: true,
+      file: await uploadToCloudinary(file, `buildpro/avatars/${userId}`),
+    };
+  } catch (err) {
+    console.error("[UPLOAD_PROFILE_PHOTO]", err);
+    return { success: false, message: "Upload failed. Please try again." };
+  }
+}
+
 export async function uploadMessageAttachment(
   file: File,
   requestId: string

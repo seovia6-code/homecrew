@@ -21,6 +21,9 @@ import {
   Star,
 } from "lucide-react";
 import type { Metadata } from "next";
+import { TraderProfileForm } from "@/components/contractor/trader-profile-form";
+import { ProfilePhotoUploader } from "@/components/profile/profile-photo-uploader";
+import { getAvatarUrl } from "@/lib/avatar";
 
 export const metadata: Metadata = { title: "My Profile — HomeCreww Trader" };
 
@@ -33,7 +36,15 @@ export default async function ContractorProfilePage() {
     prisma.user
       .findUnique({
         where: { id: userId },
-        select: { name: true, email: true, phone: true, createdAt: true, isActive: true },
+        select: {
+          name: true,
+          email: true,
+          phone: true,
+          postcode: true,
+          avatar: true,
+          createdAt: true,
+          isActive: true,
+        },
       })
       .catch(() => null),
     prisma.service
@@ -91,9 +102,7 @@ export default async function ContractorProfilePage() {
 
         <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-4">
-            <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-white/15 text-2xl font-extrabold ring-2 ring-white/30 backdrop-blur">
-              {initials}
-            </div>
+            <ProfilePhotoUploader photoUrl={getAvatarUrl(dbUser?.avatar)} initials={initials} />
             <div>
               <div className="mb-1.5 flex flex-wrap items-center gap-2">
                 <h1 className="text-2xl font-extrabold tracking-tight">{personName}</h1>
@@ -151,6 +160,7 @@ export default async function ContractorProfilePage() {
               { icon: HardHat, label: "Company / Trade", value: companyName ?? "—" },
               { icon: Mail, label: "Email", value: email },
               { icon: Phone, label: "Phone", value: phone },
+              { icon: MapPin, label: "Postcode", value: dbUser?.postcode ?? "—" },
               { icon: Shield, label: "Role", value: "Trader" },
               { icon: Calendar, label: "Member Since", value: memberSince },
               {
@@ -182,6 +192,16 @@ export default async function ContractorProfilePage() {
                 </div>
               );
             })}
+          </div>
+
+          <div className="mt-5 border-t border-gray-100 pt-5">
+            <TraderProfileForm
+              name={personName}
+              companyName={companyName ?? ""}
+              email={dbUser?.email ?? ""}
+              phone={dbUser?.phone ?? ""}
+              postcode={dbUser?.postcode ?? ""}
+            />
           </div>
         </div>
 

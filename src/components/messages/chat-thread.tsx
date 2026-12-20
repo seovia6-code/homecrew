@@ -1,21 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { sendMessageAction } from "@/actions/services/messages";
-import {
-  contactDetailsBlockedMessage,
-  containsContactDetails,
-} from "@/lib/chat-contact-guard";
-import {
-  Loader2,
-  Send,
-  MessageCircle,
-  Paperclip,
-  X,
-  FileText,
-  Download,
-} from "lucide-react";
+import { contactDetailsBlockedMessage, containsContactDetails } from "@/lib/chat-contact-guard";
+import { Loader2, Send, MessageCircle, Paperclip, X, FileText, Download } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 type ChatMessage = {
@@ -48,24 +36,23 @@ function isImageMime(mime?: string | null) {
   return !!mime && mime.startsWith("image/");
 }
 
-export function ChatThread({
-  requestId,
-  currentUserId,
-  initialMessages,
-  otherPartyName,
-}: Props) {
-  const router = useRouter();
+export function ChatThread({ requestId, currentUserId, initialMessages, otherPartyName }: Props) {
   const [messages, setMessages] = useState(initialMessages);
   const [text, setText] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [isPending, startTransition] = useTransition();
+  const [sendingCount, setSendingCount] = useState(0);
+  const isPending = sendingCount > 0;
   const bottomRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    setMessages(initialMessages);
+    setMessages((prev) => {
+      const pending = prev.filter((m) => m.id.startsWith("temp-"));
+      const knownIds = new Set(initialMessages.map((m) => m.id));
+      return [...initialMessages, ...pending.filter((m) => !knownIds.has(m.id))];
+    });
   }, [initialMessages]);
 
   useEffect(() => {
@@ -102,7 +89,7 @@ export function ChatThread({
   function handleSend(e: React.FormEvent) {
     e.preventDefault();
     const body = text.trim();
-    if ((!body && !file) || isPending) return;
+    if (!body && !file) return;
 
     if (body && containsContactDetails(body)) {
       setError(contactDetailsBlockedMessage());
@@ -115,7 +102,7 @@ export function ChatThread({
     fd.set("body", body);
     if (file) fd.set("file", file);
 
-    const tempId = `temp-${Date.now()}`;
+    const tempId = `temp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const optimisticPreview = previewUrl;
     setMessages((prev) => [
       ...prev,
@@ -124,7 +111,7 @@ export function ChatThread({
         body,
         createdAt: new Date(),
         senderId: currentUserId,
-        attachmentUrl: file ? optimisticPreview ?? "#" : null,
+        attachmentUrl: file ? (optimisticPreview ?? "#") : null,
         attachmentName: file?.name ?? null,
         attachmentMime: file?.type ?? null,
         attachmentSize: file?.size ?? null,
@@ -134,16 +121,27 @@ export function ChatThread({
     setText("");
     clearFile();
 
-    startTransition(async () => {
-      const res = await sendMessageAction(fd);
-      if (!res.success) {
-        setError(res.message ?? "Failed to send.");
+    setSendingCount((c) => c + 1);
+    void sendMessageAction(fd)
+      .then((res) => {
+        if (!res.success) {
+          setError(res.message ?? "Failed to send.");
+          setMessages((prev) => prev.filter((m) => m.id !== tempId));
+          setText((cur) => cur || body);
+          return;
+        }
+        if (res.messageData) {
+          setMessages((prev) => prev.map((m) => (m.id === tempId ? res.messageData : m)));
+        }
+      })
+      .catch(() => {
+        setError("Failed to send.");
         setMessages((prev) => prev.filter((m) => m.id !== tempId));
-        setText(body);
-        return;
-      }
-      router.refresh();
-    });
+        setText((cur) => cur || body);
+      })
+      .finally(() => {
+        setSendingCount((c) => Math.max(0, c - 1));
+      });
   }
 
   return (
@@ -189,7 +187,12 @@ export function ChatThread({
                   )}
 
                   {hasAttachment && image && m.attachmentUrl && m.attachmentUrl !== "#" && (
-                    <a href={m.attachmentUrl} target="_blank" rel="noreferrer" className="mb-2 block overflow-hidden rounded-xl">
+                    <a
+                      href={m.attachmentUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mb-2 block overflow-hidden rounded-xl"
+                    >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={m.attachmentUrl}
@@ -206,11 +209,15 @@ export function ChatThread({
                       rel="noreferrer"
                       className={cn(
                         "mb-2 flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium",
-                        mine ? "bg-violet-500/40 text-white" : "bg-white text-gray-700 border border-gray-200"
+                        mine
+                          ? "bg-violet-500/40 text-white"
+                          : "bg-white text-gray-700 border border-gray-200"
                       )}
                     >
                       <FileText className="h-4 w-4 shrink-0" />
-                      <span className="min-w-0 flex-1 truncate">{m.attachmentName ?? "Attachment"}</span>
+                      <span className="min-w-0 flex-1 truncate">
+                        {m.attachmentName ?? "Attachment"}
+                      </span>
                       <span className="shrink-0 opacity-70">{formatSize(m.attachmentSize)}</span>
                       <Download className="h-3.5 w-3.5 shrink-0" />
                     </a>
@@ -218,12 +225,7 @@ export function ChatThread({
 
                   {m.body && <p className="whitespace-pre-wrap break-words">{m.body}</p>}
 
-                  <p
-                    className={cn(
-                      "mt-1 text-[10px]",
-                      mine ? "text-violet-200" : "text-gray-400"
-                    )}
-                  >
+                  <p className={cn("mt-1 text-[10px]", mine ? "text-violet-200" : "text-gray-400")}>
                     {new Date(m.createdAt).toLocaleString("en-IN", {
                       day: "numeric",
                       month: "short",
@@ -290,13 +292,12 @@ export function ChatThread({
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder={`Message ${otherPartyName.split(" — ")[0]}…`}
-          disabled={isPending}
           className="h-11 flex-1 rounded-xl border border-gray-200 bg-gray-50 px-3.5 text-sm outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-500/20"
           maxLength={2000}
         />
         <button
           type="submit"
-          disabled={isPending || (!text.trim() && !file)}
+          disabled={!text.trim() && !file}
           className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-violet-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-violet-700 disabled:opacity-50"
         >
           {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}

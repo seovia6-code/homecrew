@@ -31,7 +31,13 @@ export async function getMonthlyFinanceSeries(now = new Date()): Promise<MonthPo
           { status: InvoiceStatus.PAID, updatedAt: { gte: start } },
         ],
       },
-      select: { paidAmount: true, totalAmount: true, status: true, updatedAt: true, createdAt: true },
+      select: {
+        paidAmount: true,
+        totalAmount: true,
+        status: true,
+        updatedAt: true,
+        createdAt: true,
+      },
     }),
     prisma.expense.findMany({
       where: { expenseDate: { gte: start } },
@@ -64,9 +70,7 @@ export async function getMonthlyFinanceSeries(now = new Date()): Promise<MonthPo
     const i = index.get(key);
     if (i == null) continue;
     const paid =
-      inv.status === InvoiceStatus.PAID
-        ? inv.paidAmount || inv.totalAmount
-        : inv.paidAmount;
+      inv.status === InvoiceStatus.PAID ? inv.paidAmount || inv.totalAmount : inv.paidAmount;
     buckets[i].revenue += Number(paid) || 0;
   }
 
@@ -100,10 +104,7 @@ export async function getProjectStatusCounts() {
     by: ["status"],
     _count: true,
   });
-  const map = Object.fromEntries(rows.map((r) => [r.status, r._count])) as Record<
-    string,
-    number
-  >;
+  const map = Object.fromEntries(rows.map((r) => [r.status, r._count])) as Record<string, number>;
   return {
     total: rows.reduce((s, r) => s + r._count, 0),
     active: map[ProjectStatus.IN_PROGRESS] ?? 0,
@@ -116,15 +117,12 @@ export async function getProjectStatusCounts() {
 
 /** Admin "Projects / Jobs" page uses ServiceRequest — this is the live job funnel. */
 export async function getServiceRequestStats() {
-  const [rows, total, services] = await Promise.all([
+  const [rows, services] = await Promise.all([
     prisma.serviceRequest.groupBy({ by: ["status"], _count: true }),
-    prisma.serviceRequest.count(),
     prisma.service.count({ where: { isActive: true } }),
   ]);
-  const map = Object.fromEntries(rows.map((r) => [r.status, r._count])) as Record<
-    string,
-    number
-  >;
+  const map = Object.fromEntries(rows.map((r) => [r.status, r._count])) as Record<string, number>;
+  const total = rows.reduce((s, r) => s + r._count, 0);
   return {
     total,
     services,
@@ -137,35 +135,33 @@ export async function getServiceRequestStats() {
 }
 
 export async function getPortalUserStats() {
-  const [clients, contractors, activeUsers, allUsers] = await Promise.all([
-    prisma.user.count({ where: { role: UserRole.CLIENT } }),
-    prisma.user.count({ where: { role: UserRole.CONTRACTOR } }),
-    prisma.user.count({ where: { isActive: true } }),
-    prisma.user.count(),
-  ]);
+  const rows = await prisma.user.groupBy({
+    by: ["role", "isActive"],
+    _count: true,
+  });
+  let clients = 0;
+  let contractors = 0;
+  let activeUsers = 0;
+  let allUsers = 0;
+  for (const r of rows) {
+    allUsers += r._count;
+    if (r.isActive) activeUsers += r._count;
+    if (r.role === UserRole.CLIENT) clients += r._count;
+    if (r.role === UserRole.CONTRACTOR) contractors += r._count;
+  }
   return { clients, contractors, activeUsers, allUsers };
 }
 
 export async function getMarketplaceAdminStats() {
   const [
-    jobsOpen,
-    jobsAwarded,
-    jobsFunded,
-    jobsTotal,
+    jobRows,
     paymentsSucceeded,
     paymentSum,
     commissionCollected,
     creditSales,
     tradersConnected,
   ] = await Promise.all([
-    prisma.marketplaceJob.count({
-      where: { status: { in: ["OPEN", "QUOTES_RECEIVED"] } },
-    }),
-    prisma.marketplaceJob.count({ where: { status: "AWARDED" } }),
-    prisma.marketplaceJob.count({
-      where: { status: { in: ["FUNDED", "IN_PROGRESS", "COMPLETED"] } },
-    }),
-    prisma.marketplaceJob.count(),
+    prisma.marketplaceJob.groupBy({ by: ["status"], _count: true }),
     prisma.marketplacePayment.count({
       where: { status: MarketplacePaymentStatus.SUCCEEDED },
     }),
@@ -189,6 +185,15 @@ export async function getMarketplaceAdminStats() {
       },
     }),
   ]);
+
+  const jobMap = Object.fromEntries(jobRows.map((r) => [r.status, r._count])) as Record<
+    string,
+    number
+  >;
+  const jobsTotal = jobRows.reduce((s, r) => s + r._count, 0);
+  const jobsOpen = (jobMap.OPEN ?? 0) + (jobMap.QUOTES_RECEIVED ?? 0);
+  const jobsAwarded = jobMap.AWARDED ?? 0;
+  const jobsFunded = (jobMap.FUNDED ?? 0) + (jobMap.IN_PROGRESS ?? 0) + (jobMap.COMPLETED ?? 0);
 
   return {
     jobsTotal,

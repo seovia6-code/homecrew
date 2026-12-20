@@ -17,6 +17,9 @@ import {
   BadgeCheck,
 } from "lucide-react";
 import type { Metadata } from "next";
+import { getAvatarUrl } from "@/lib/avatar";
+import { ProfilePhotoUploader } from "@/components/profile/profile-photo-uploader";
+import { CustomerProfileForm } from "@/components/customer/customer-profile-form";
 
 export const metadata: Metadata = { title: "My Profile — HomeCreww" };
 
@@ -29,7 +32,14 @@ export default async function CustomerProfilePage() {
     prisma.user
       .findUnique({
         where: { id: userId },
-        select: { name: true, email: true, phone: true, createdAt: true, isActive: true },
+        select: {
+          name: true,
+          email: true,
+          phone: true,
+          avatar: true,
+          createdAt: true,
+          isActive: true,
+        },
       })
       .catch(() => null),
     prisma.serviceRequest
@@ -77,9 +87,7 @@ export default async function CustomerProfilePage() {
 
         <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-4">
-            <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-white/15 text-2xl font-extrabold ring-2 ring-white/30 backdrop-blur">
-              {initials}
-            </div>
+            <ProfilePhotoUploader photoUrl={getAvatarUrl(dbUser?.avatar)} initials={initials} />
             <div>
               <div className="mb-1.5 flex flex-wrap items-center gap-2">
                 <h1 className="text-2xl font-extrabold tracking-tight">{name}</h1>
@@ -159,6 +167,14 @@ export default async function CustomerProfilePage() {
                 </div>
               );
             })}
+          </div>
+
+          <div className="mt-5 border-t border-gray-100 pt-5">
+            <CustomerProfileForm
+              name={dbUser?.name ?? ""}
+              email={dbUser?.email ?? ""}
+              phone={dbUser?.phone ?? ""}
+            />
           </div>
         </div>
 

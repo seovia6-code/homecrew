@@ -62,9 +62,10 @@ const ROLE_ORDER = [
 
 async function getAdminData() {
   try {
+    const sevenDaysAgo = new Date();
+    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+
     const [
-      allUsers,
-      activeUsers,
       verifiedUsers,
       openIssues,
       staffRolesCount,
@@ -73,9 +74,8 @@ async function getAdminData() {
       market,
       jobStats,
       portalUsers,
+      newUsersThisWeek,
     ] = await Promise.all([
-      prisma.user.count(),
-      prisma.user.count({ where: { isActive: true } }),
       prisma.user.count({ where: { emailVerified: { not: null } } }),
       prisma.issue.count({ where: { status: { in: ["OPEN", "IN_PROGRESS"] } } }),
       prisma.staffRole.count().catch(() => 0),
@@ -97,13 +97,10 @@ async function getAdminData() {
       getMarketplaceAdminStats(),
       getServiceRequestStats(),
       getPortalUserStats(),
+      prisma.user.count({ where: { createdAt: { gte: sevenDaysAgo } } }),
     ]);
 
-    const sevenDaysAgo = new Date();
-    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-    const newUsersThisWeek = await prisma.user.count({
-      where: { createdAt: { gte: sevenDaysAgo } },
-    });
+    const { allUsers, activeUsers } = portalUsers;
 
     return {
       totals: {
@@ -234,8 +231,7 @@ export default async function AdminPage() {
           <div>
             <h1 className="text-2xl font-bold text-slate-900">Admin Panel</h1>
             <p className="mt-0.5 text-sm text-slate-500">
-              Signed in as{" "}
-              <span className="font-semibold text-slate-700">{session.user.name}</span>
+              Signed in as <span className="font-semibold text-slate-700">{session.user.name}</span>
               {" · "}system overview
             </p>
           </div>
@@ -432,10 +428,7 @@ export default async function AdminPage() {
             <Activity className="h-4 w-4 text-slate-400" />
             <h2 className="text-sm font-bold text-slate-900">Recent registrations</h2>
           </div>
-          <Link
-            href="/users"
-            className="text-xs font-semibold text-orange-600 hover:underline"
-          >
+          <Link href="/users" className="text-xs font-semibold text-orange-600 hover:underline">
             View team →
           </Link>
         </div>
