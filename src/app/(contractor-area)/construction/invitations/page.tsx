@@ -75,7 +75,7 @@ export default async function ContractorInvitationsPage() {
           <p className="font-bold text-[#0B2A4A]">No invitations yet</p>
           <p className="mx-auto mt-2 max-w-sm text-sm text-slate-600">
             Matching needs an <span className="font-medium">active service</span> in the job’s
-            category, preferably with Stripe Connect verified. New traders start with 3 quote
+            category, preferably with Stripe Connect verified. New traders start with free quote
             credits.
           </p>
           <div className="mt-5 flex flex-wrap justify-center gap-2">
