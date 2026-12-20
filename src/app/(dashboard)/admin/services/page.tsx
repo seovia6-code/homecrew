@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import Link from "next/link";
 import { AdminSearch } from "@/components/admin/admin-search";
 import { CsvExportButton } from "@/components/admin/csv-export-button";
+import { DeleteServiceButton } from "@/components/admin/delete-service-button";
 import type { Metadata } from "next";
 import type { Prisma } from "@/generated/prisma";
 
@@ -168,6 +169,14 @@ export default async function AdminServicesPage({
                       year: "numeric",
                     })}
                   </span>
+                </div>
+
+                <div className="mt-3 flex justify-end">
+                  <DeleteServiceButton
+                    serviceId={svc.id}
+                    title={svc.title}
+                    requestCount={svc._count.requests}
+                  />
                 </div>
 
                 {svc.requests.length > 0 && (
