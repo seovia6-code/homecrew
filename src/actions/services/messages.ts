@@ -45,10 +45,46 @@ async function getAuthorizedRequest(requestId: string, userId: string, role: str
 }
 
 function revalidateChat(requestId: string) {
-  revalidatePath(`/customer/messages/${requestId}`);
-  revalidatePath(`/construction/messages/${requestId}`);
   revalidatePath("/customer/messages");
   revalidatePath("/construction/messages");
+  revalidatePath(`/customer/messages/${requestId}`);
+  revalidatePath(`/construction/messages/${requestId}`);
+}
+
+export async function getChatMessagesAction(requestId: string) {
+  const session = await requireAuth([UserRole.CLIENT, UserRole.CONTRACTOR]);
+  const userId = session.user.id;
+  const role = (session.user as { role?: string }).role ?? "";
+
+  if (!requestId) return { success: false as const, message: "Missing request.", messages: [] };
+
+  const result = await getAuthorizedRequest(requestId, userId, role);
+  if ("error" in result) return { success: false as const, message: result.error, messages: [] };
+
+  const rows = await prisma.message.findMany({
+    where: { serviceRequestId: requestId },
+    orderBy: { createdAt: "asc" },
+    include: { sender: { select: { id: true, name: true, role: true } } },
+  });
+
+  return {
+    success: true as const,
+    messages: rows.map((message) => ({
+      id: message.id,
+      body: message.body,
+      createdAt: message.createdAt.toISOString(),
+      senderId: message.senderId,
+      attachmentUrl: message.attachmentUrl,
+      attachmentName: message.attachmentName,
+      attachmentMime: message.attachmentMime,
+      attachmentSize: message.attachmentSize,
+      sender: {
+        id: message.sender.id,
+        name: message.sender.name,
+        role: String(message.sender.role),
+      },
+    })),
+  };
 }
 
 export async function sendMessageAction(formData: FormData) {
@@ -126,15 +162,18 @@ export async function sendMessageAction(formData: FormData) {
     messagesUrl,
   }).catch(() => {});
 
-  void createNotification({
-    userId: recipient.id,
-    title: "New message",
-    message: `${senderName}: ${preview.slice(0, 120)}`,
-    type: "INFO",
-    link: isClientSender
-      ? `/construction/messages/${requestId}`
-      : `/customer/messages/${requestId}`,
-  });
+  if (recipient.id !== userId) {
+    void createNotification({
+      userId: recipient.id,
+      title: "New message",
+      message: `${senderName}: ${preview.slice(0, 120)}`,
+      type: "INFO",
+      link: isClientSender
+        ? `/construction/messages/${requestId}`
+        : `/customer/messages/${requestId}`,
+      eventKey: `message:${created.id}`,
+    });
+  }
 
   revalidateChat(requestId);
   return {
@@ -142,7 +181,7 @@ export async function sendMessageAction(formData: FormData) {
     messageData: {
       id: created.id,
       body: created.body,
-      createdAt: created.createdAt,
+      createdAt: created.createdAt.toISOString(),
       senderId: created.senderId,
       attachmentUrl: created.attachmentUrl,
       attachmentName: created.attachmentName,

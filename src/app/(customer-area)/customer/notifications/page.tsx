@@ -1,10 +1,11 @@
+import { redirect } from "next/navigation";
 import { requireAuth } from "@/lib/auth-utils";
 import { UserRole } from "@/generated/prisma";
 import prisma from "@/lib/prisma";
 import { NotificationsList } from "@/components/notifications/notifications-list";
 import {
   collapseDuplicateNotifications,
-  filterNotificationsForRole,
+  scopeNotificationsToUser,
 } from "@/lib/notifications";
 import { Bell } from "lucide-react";
 import type { Metadata } from "next";
@@ -14,14 +15,17 @@ export const metadata: Metadata = { title: "Notifications" };
 export default async function CustomerNotificationsPage() {
   const session = await requireAuth([UserRole.CLIENT]);
 
+  const userId = session.user.id;
+  if (!userId) redirect("/login?error=SessionRequired");
+
   const raw = await prisma.notification.findMany({
-    where: { userId: session.user.id },
+    where: { userId },
     orderBy: { createdAt: "desc" },
     take: 100,
   });
   // TC-033 / NOT-001: one logical acceptance → one card (collapse legacy duplicates)
   const items = collapseDuplicateNotifications(
-    filterNotificationsForRole(raw, UserRole.CLIENT)
+    await scopeNotificationsToUser(userId, UserRole.CLIENT, raw)
   );
 
   const unread = items.filter((n) => !n.isRead).length;

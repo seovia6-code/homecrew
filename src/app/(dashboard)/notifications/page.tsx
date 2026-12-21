@@ -1,7 +1,9 @@
+import { redirect } from "next/navigation";
 import { requireAuth } from "@/lib/auth-utils";
 import { UserRole } from "@/generated/prisma";
 import prisma from "@/lib/prisma";
 import { NotificationsList } from "@/components/notifications/notifications-list";
+import { scopeNotificationsToUser } from "@/lib/notifications";
 import { Bell } from "lucide-react";
 import { AdminSearch } from "@/components/admin/admin-search";
 import { CsvExportButton } from "@/components/admin/csv-export-button";
@@ -40,11 +42,19 @@ export default async function AdminNotificationsPage({
       : {}),
   };
 
-  const items = await prisma.notification.findMany({
-    where,
+  const userId = session.user.id;
+  if (!userId) redirect("/login?error=SessionRequired");
+
+  const rawItems = await prisma.notification.findMany({
+    where: { ...where, userId },
     orderBy: { createdAt: "desc" },
     take: 100,
   });
+  const items = await scopeNotificationsToUser(
+    userId,
+    (session.user as { role?: string }).role,
+    rawItems
+  );
 
   const unread = items.filter((n) => !n.isRead).length;
 

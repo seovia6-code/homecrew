@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import prisma from "@/lib/prisma";
 import { getAppUrl } from "@/lib/app-url";
-import { notifyAdmins } from "@/lib/notifications";
 import { notifyUserWithEmail } from "@/lib/marketplace-notify";
 import { notifyClientServiceRequestSent } from "@/lib/service-request-emails";
 import { createDirectJobForServiceRequest } from "@/lib/direct-request-job";
@@ -136,13 +135,6 @@ export async function POST(req: NextRequest) {
       location,
       budget,
       message,
-    });
-
-    void notifyAdmins({
-      title: "New marketplace request",
-      message: `${clientName} contacted ${service.contractor.name} about “${service.title}”.`,
-      type: "INFO",
-      link: "/projects",
     });
 
     return NextResponse.json({

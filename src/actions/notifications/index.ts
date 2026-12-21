@@ -4,7 +4,7 @@ import prisma from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-utils";
 import { revalidatePath } from "next/cache";
 import { getRoleHome } from "@/lib/role-home";
-import { filterNotificationsForRole } from "@/lib/notifications";
+import { collapseDuplicateNotifications, scopeNotificationsToUser } from "@/lib/notifications";
 
 function notificationsPathForRole(role?: string | null) {
   if (role === "CLIENT") return "/customer/notifications";
@@ -16,19 +16,21 @@ export async function getMyNotificationsAction(limit = 20) {
   const session = await requireAuth();
   const userId = session.user.id;
   const role = (session.user as { role?: string }).role;
+  if (!userId) return { items: [], unreadCount: 0 };
 
-  const [rawItems, unreadCount] = await Promise.all([
-    prisma.notification.findMany({
-      where: { userId },
-      orderBy: { createdAt: "desc" },
-      take: Math.max(limit * 2, 40),
-    }),
-    prisma.notification.count({ where: { userId, isRead: false } }),
-  ]);
+  const rawItems = await prisma.notification.findMany({
+    where: { userId },
+    orderBy: { createdAt: "desc" },
+    take: Math.max(limit * 2, 40),
+  });
 
-  const items = filterNotificationsForRole(rawItems, role).slice(0, limit);
+  const visible = await scopeNotificationsToUser(userId, role, rawItems);
+  const items = collapseDuplicateNotifications(visible).slice(0, limit);
 
-  return { items, unreadCount };
+  return {
+    items,
+    unreadCount: visible.filter((item) => !item.isRead).length,
+  };
 }
 
 export async function markNotificationReadAction(id: string) {

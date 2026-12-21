@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   collapseDuplicateNotifications,
   filterNotificationsForRole,
+  notificationVisibleToUser,
 } from "@/lib/notifications";
 
 describe("collapseDuplicateNotifications (TC-033 / NOT-001)", () => {
@@ -76,5 +77,26 @@ describe("filterNotificationsForRole", () => {
   it("hides customer links from traders", () => {
     const out = filterNotificationsForRole(items, "CONTRACTOR");
     expect(out.map((i) => i.id)).toEqual(["2", "3", "4"]);
+  });
+});
+
+describe("notificationVisibleToUser", () => {
+  const participants = { clientId: "customer", contractorId: "trader" };
+
+  it("shows a chat alert only to the person who was messaged", () => {
+    const toTrader = {
+      title: "New message",
+      link: "/construction/messages/thread-1",
+    };
+    const toCustomer = {
+      title: "New message",
+      link: "/customer/messages/thread-1",
+    };
+
+    expect(notificationVisibleToUser(toTrader, "trader", participants)).toBe(true);
+    expect(notificationVisibleToUser(toTrader, "customer", participants)).toBe(false);
+    expect(notificationVisibleToUser(toTrader, "someone-else", participants)).toBe(false);
+    expect(notificationVisibleToUser(toCustomer, "customer", participants)).toBe(true);
+    expect(notificationVisibleToUser(toCustomer, "trader", participants)).toBe(false);
   });
 });

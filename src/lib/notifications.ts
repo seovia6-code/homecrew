@@ -106,6 +106,76 @@ export function collapseDuplicateNotifications<
  * Drop alerts that clearly belong to another portal (defense in depth).
  * Notifications are already stored per userId — this only filters cross-link leaks.
  */
+/** Chat alerts use /customer/messages/:id or /construction/messages/:id. */
+export function messageThreadId(link: string | null | undefined): string | null {
+  if (!link) return null;
+  const match = link.match(/\/messages\/([^/?#]+)/);
+  return match?.[1] ?? null;
+}
+
+export function isMessageNotification(item: { title: string; link: string | null }): boolean {
+  return messageThreadId(item.link) != null || /^new message\b/i.test(item.title);
+}
+
+/**
+ * A chat notification is visible only to the customer or trader in that thread.
+ * Other alerts stay on the account they were already saved to.
+ */
+export function notificationVisibleToUser<
+  T extends { title: string; link: string | null },
+>(
+  item: T,
+  userId: string,
+  participants: { clientId: string; contractorId: string } | null
+): boolean {
+  if (!isMessageNotification(item)) return true;
+  const threadId = messageThreadId(item.link);
+  if (!threadId || !participants || !item.link) return false;
+  // Customer sent it → only that trader. Trader sent it → only that customer.
+  if (item.link.includes("/construction/messages/")) {
+    return participants.contractorId === userId;
+  }
+  if (item.link.includes("/customer/messages/")) {
+    return participants.clientId === userId;
+  }
+  return false;
+}
+
+export async function scopeNotificationsToUser<
+  T extends { title: string; link: string | null },
+>(userId: string, role: string | null | undefined, items: T[]): Promise<T[]> {
+  const roleFiltered = filterNotificationsForRole(items, role);
+  const threadIds = [
+    ...new Set(
+      roleFiltered
+        .map((item) => messageThreadId(item.link))
+        .filter((id): id is string => Boolean(id))
+    ),
+  ];
+  if (threadIds.length === 0) {
+    return roleFiltered.filter((item) => !isMessageNotification(item));
+  }
+
+  const threads = await prisma.serviceRequest.findMany({
+    where: { id: { in: threadIds } },
+    select: {
+      id: true,
+      clientId: true,
+      service: { select: { contractorId: true } },
+    },
+  });
+  const byId = new Map(
+    threads.map((thread) => [
+      thread.id,
+      { clientId: thread.clientId, contractorId: thread.service.contractorId },
+    ])
+  );
+
+  return roleFiltered.filter((item) =>
+    notificationVisibleToUser(item, userId, byId.get(messageThreadId(item.link) ?? "") ?? null)
+  );
+}
+
 export function filterNotificationsForRole<
   T extends { link: string | null },
 >(items: T[], role?: string | null): T[] {

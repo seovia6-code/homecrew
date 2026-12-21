@@ -1,22 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { sendMessageAction } from "@/actions/services/messages";
+import { getChatMessagesAction, sendMessageAction } from "@/actions/services/messages";
 import { contactDetailsBlockedMessage, containsContactDetails } from "@/lib/chat-contact-guard";
+import { mergeChatMessages, type ChatMessage } from "@/lib/chat-messages";
 import { Loader2, Send, MessageCircle, Paperclip, X, FileText, Download } from "lucide-react";
 import { cn } from "@/lib/utils";
-
-type ChatMessage = {
-  id: string;
-  body: string;
-  createdAt: string | Date;
-  senderId: string;
-  attachmentUrl?: string | null;
-  attachmentName?: string | null;
-  attachmentMime?: string | null;
-  attachmentSize?: number | null;
-  sender: { id: string; name: string; role: string };
-};
 
 type Props = {
   requestId: string;
@@ -36,6 +25,21 @@ function isImageMime(mime?: string | null) {
   return !!mime && mime.startsWith("image/");
 }
 
+function sameThread(current: ChatMessage[], next: ChatMessage[]) {
+  if (current.length !== next.length) return false;
+  return current.every(
+    (message, index) =>
+      message.id === next[index]?.id &&
+      message.body === next[index]?.body &&
+      message.attachmentUrl === next[index]?.attachmentUrl
+  );
+}
+
+function applyIncoming(current: ChatMessage[], incoming: ChatMessage[]) {
+  const next = mergeChatMessages(current, incoming);
+  return sameThread(current, next) ? current : next;
+}
+
 export function ChatThread({ requestId, currentUserId, initialMessages, otherPartyName }: Props) {
   const [messages, setMessages] = useState(initialMessages);
   const [text, setText] = useState("");
@@ -48,12 +52,36 @@ export function ChatThread({ requestId, currentUserId, initialMessages, otherPar
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    setMessages((prev) => {
-      const pending = prev.filter((m) => m.id.startsWith("temp-"));
-      const knownIds = new Set(initialMessages.map((m) => m.id));
-      return [...initialMessages, ...pending.filter((m) => !knownIds.has(m.id))];
-    });
+    setMessages((prev) => applyIncoming(prev, initialMessages));
   }, [initialMessages]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function pull() {
+      if (typeof document !== "undefined" && document.hidden) return;
+      try {
+        const res = await getChatMessagesAction(requestId);
+        if (!cancelled && res.success) {
+          setMessages((prev) => applyIncoming(prev, res.messages));
+        }
+      } catch {
+        // A missed poll should not clear messages already on screen.
+      }
+    }
+
+    void pull();
+    const timer = setInterval(pull, 2000);
+    const onVisible = () => {
+      if (!document.hidden) void pull();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [requestId]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -131,7 +159,12 @@ export function ChatThread({ requestId, currentUserId, initialMessages, otherPar
           return;
         }
         if (res.messageData) {
-          setMessages((prev) => prev.map((m) => (m.id === tempId ? res.messageData : m)));
+          setMessages((prev) =>
+            applyIncoming(
+              prev.filter((m) => m.id !== tempId),
+              [res.messageData]
+            )
+          );
         }
       })
       .catch(() => {

@@ -5,7 +5,6 @@ import prisma from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-utils";
 import { UserRole } from "@/generated/prisma";
 import { revalidatePath } from "next/cache";
-import { notifyAdmins } from "@/lib/notifications";
 import { notifyUserWithEmail } from "@/lib/marketplace-notify";
 import { notifyClientServiceRequestSent } from "@/lib/service-request-emails";
 import { createDirectJobForServiceRequest } from "@/lib/direct-request-job";
@@ -118,13 +117,6 @@ export async function requestServiceAction(formData: unknown) {
       location: parsed.data.location,
       budget: parsed.data.budget,
       message: parsed.data.message,
-    });
-
-    void notifyAdmins({
-      title: "New marketplace request",
-      message: `${clientName} requested “${service.title}” from ${service.contractor.name}.`,
-      type: "INFO",
-      link: "/projects",
     });
 
     revalidatePath("/customer/services");
