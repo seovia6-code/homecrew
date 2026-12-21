@@ -1,27 +1,31 @@
 "use server";
 
 import prisma from "@/lib/prisma";
-import { requireAuth } from "@/lib/auth-utils";
+import { requireAuth, isAdmin } from "@/lib/auth-utils";
 import { UserRole } from "@/generated/prisma";
 import { revalidatePath } from "next/cache";
 
+/** Admins can delete any service; traders only their own. */
 export async function deleteServiceAction(id: string) {
-  await requireAuth([UserRole.ADMIN, UserRole.SUPER_ADMIN]);
+  const session = await requireAuth([UserRole.CONTRACTOR]);
+  const admin = isAdmin(session.user.role as UserRole);
 
   const service = await prisma.service.findUnique({
     where: { id },
     select: {
       id: true,
+      contractorId: true,
       requests: { select: { id: true, marketplaceJobId: true } },
     },
   });
-  if (!service) return { success: false, message: "Service not found." };
+  if (!service || (!admin && service.contractorId !== session.user.id)) {
+    return { success: false, message: "Service not found." };
+  }
 
   if (service.requests.some((r) => r.marketplaceJobId)) {
     return {
       success: false,
-      message:
-        "This service has paid/accepted jobs linked to it and cannot be deleted.",
+      message: "This service has paid/accepted jobs linked to it and cannot be deleted.",
     };
   }
 

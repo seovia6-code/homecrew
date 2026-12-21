@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import Link from "next/link";
 import { AdminSearch } from "@/components/admin/admin-search";
 import { CsvExportButton } from "@/components/admin/csv-export-button";
-import { DeleteServiceButton } from "@/components/admin/delete-service-button";
+import { DeleteServiceButton } from "@/components/services/delete-service-button";
 import type { Metadata } from "next";
 import type { Prisma } from "@/generated/prisma";
 

@@ -1,8 +1,9 @@
 import { auth } from "@/auth";
 import prisma from "@/lib/prisma";
 import Link from "next/link";
-import { Plus, Wrench, ToggleLeft, ToggleRight } from "lucide-react";
+import { Plus, Wrench, ToggleLeft, ToggleRight, Pencil } from "lucide-react";
 import { toggleServiceAction } from "@/actions/services/create-service";
+import { DeleteServiceButton } from "@/components/services/delete-service-button";
 import { findMainCategory } from "@/lib/trades";
 import type { Metadata } from "next";
 
@@ -125,6 +126,20 @@ export default async function ContractorServicesPage() {
                     )}
                   </button>
                 </form>
+              </div>
+              <div className="flex items-center gap-2">
+                <Link
+                  href={`/construction/services/${service.id}/edit`}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-gray-200 px-2.5 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                  Edit
+                </Link>
+                <DeleteServiceButton
+                  serviceId={service.id}
+                  title={service.title}
+                  requestCount={service._count.requests}
+                />
               </div>
             </div>
           ))}
