@@ -1,11 +1,18 @@
+/** Live site. Used when a production deploy still has a localhost app URL. */
+const CANONICAL_PRODUCTION_URL = "https://homecreww.com";
+
+function isLocalhostUrl(url: string): boolean {
+  return /localhost|127\.0\.0\.1/i.test(url);
+}
+
 /**
  * Canonical public site URL (no trailing slash).
  * Order:
  * 1. APP_URL (server-only — preferred on Vercel; no NEXT_PUBLIC_ prefix)
- * 2. NEXT_PUBLIC_APP_URL (legacy; unless left as localhost on a Vercel deploy)
+ * 2. NEXT_PUBLIC_APP_URL (legacy; ignored when it is still localhost in production)
  * 3. VERCEL_PROJECT_PRODUCTION_URL (stable production host)
  * 4. VERCEL_URL (deployment-specific)
- * 5. localhost
+ * 5. https://homecreww.com in production, otherwise localhost
  */
 export function getAppUrl(): string {
   const appUrl = process.env.APP_URL?.trim().replace(/\/$/, "") ?? "";
@@ -21,25 +28,29 @@ export function getAppUrl(): string {
     ? `https://${vercelHost.replace(/^https?:\/\//, "").replace(/\/$/, "")}`
     : "";
 
-  const onVercel = Boolean(productionUrl || vercelUrl);
-  const isLocalhost = (u: string) => /localhost|127\.0\.0\.1/i.test(u);
+  const runningLocally = process.env.NODE_ENV !== "production";
+  const usable = (url: string) => Boolean(url) && (runningLocally || !isLocalhostUrl(url));
 
   // Prefer server-only APP_URL (safe as Vercel Config or Sensitive — no public prefix)
-  if (appUrl && !(onVercel && isLocalhost(appUrl))) {
-    return appUrl;
-  }
+  if (usable(appUrl)) return appUrl;
 
-  // Legacy NEXT_PUBLIC_APP_URL
-  if (publicAppUrl && !(onVercel && isLocalhost(publicAppUrl))) {
-    return publicAppUrl;
-  }
+  // Legacy NEXT_PUBLIC_APP_URL. Next inlines this at build time, so a local build
+  // can ship "http://localhost:3000" into production. Ignore that on the live server.
+  if (usable(publicAppUrl)) return publicAppUrl;
 
   // Prefer the stable production domain over a per-deployment *.vercel.app URL
   // (those often have Deployment Protection → Vercel login after Stripe redirects).
-  if (productionUrl) return productionUrl;
-  if (vercelUrl) return vercelUrl;
+  if (productionUrl && usable(productionUrl)) return productionUrl;
+  if (vercelUrl && usable(vercelUrl)) return vercelUrl;
 
-  return appUrl || publicAppUrl || "http://localhost:3000";
+  if (!runningLocally) return CANONICAL_PRODUCTION_URL;
+  return "http://localhost:3000";
+}
+
+/** Swap localhost links in outbound email for the public site URL. */
+export function rewriteLocalhostLinks(value: string, publicBase = getAppUrl()): string {
+  if (!value || isLocalhostUrl(publicBase)) return value;
+  return value.replace(/https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?/gi, publicBase);
 }
 
 /**

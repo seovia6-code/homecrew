@@ -314,7 +314,7 @@ export function PostJobForm({
         ) : (
           <>
             <ClipboardList className="mr-2 h-4 w-4" />
-            {isLoggedIn ? "Post job & invite 3 traders" : "Continue — sign in to post"}
+            {isLoggedIn ? "Post Job" : "Continue — sign in to post"}
           </>
         )}
       </Button>

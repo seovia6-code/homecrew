@@ -1,7 +1,7 @@
 import nodemailer from "nodemailer";
 import prisma from "@/lib/prisma";
 import { ensureDefaultEmailTemplates } from "@/lib/email-templates";
-import { getAppUrl } from "@/lib/app-url";
+import { getAppUrl, rewriteLocalhostLinks } from "@/lib/app-url";
 
 const appName = process.env.NEXT_PUBLIC_APP_NAME ?? "HomeCreww";
 
@@ -318,8 +318,8 @@ export async function sendTemplateEmail(
       ...vars,
     };
 
-    const subject = renderVars(template.subject, merged);
-    const body = renderVars(template.bodyHtml, merged);
+    const subject = rewriteLocalhostLinks(renderVars(template.subject, merged));
+    const body = rewriteLocalhostLinks(renderVars(template.bodyHtml, merged));
 
     return await sendEmail({
       to,

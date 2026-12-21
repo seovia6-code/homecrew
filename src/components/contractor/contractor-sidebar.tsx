@@ -4,7 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { hardSignOut } from "@/lib/client-sign-out";
-import { useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
+import { getMyNotificationsAction } from "@/actions/notifications";
 import { BrandLogo } from "@/components/brand-logo";
 import {
   LayoutDashboard,
@@ -85,6 +86,28 @@ interface ContractorSidebarProps {
 export function ContractorSidebar({ user, onClose, locked = false }: ContractorSidebarProps) {
   const pathname = usePathname();
   const [signingOut, startSignOut] = useTransition();
+  const [unreadNotifications, setUnreadNotifications] = useState(0);
+
+  useEffect(() => {
+    if (locked) return;
+    let cancelled = false;
+
+    async function load() {
+      try {
+        const res = await getMyNotificationsAction(1);
+        if (!cancelled) setUnreadNotifications(res.unreadCount);
+      } catch {
+        if (!cancelled) setUnreadNotifications(0);
+      }
+    }
+
+    load();
+    const timer = setInterval(load, 45000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [locked]);
 
   function isActive(href: string) {
     if (href === "/construction/dashboard") return pathname === "/construction/dashboard";
@@ -141,6 +164,8 @@ export function ContractorSidebar({ user, onClose, locked = false }: ContractorS
               {section.items.map((item) => {
                 const Icon = item.icon;
                 const active = isActive(item.href);
+                const count =
+                  item.href === "/construction/notifications" ? unreadNotifications : 0;
                 return (
                   <Link
                     key={item.href}
@@ -161,8 +186,14 @@ export function ContractorSidebar({ user, onClose, locked = false }: ContractorS
                     )}
                   >
                     <Icon className={cn("w-4 h-4 shrink-0", active ? "text-orange-500" : "text-gray-400")} />
-                    {item.label}
-                    {active && <div className="ml-auto w-1.5 h-1.5 bg-orange-500 rounded-full" />}
+                    <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                    {count > 0 ? (
+                      <span className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-orange-500 px-1.5 text-[10px] font-bold leading-none text-white">
+                        {count > 99 ? "99+" : count}
+                      </span>
+                    ) : (
+                      active && <div className="ml-auto w-1.5 h-1.5 bg-orange-500 rounded-full" />
+                    )}
                   </Link>
                 );
               })}

@@ -4,7 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { hardSignOut } from "@/lib/client-sign-out";
-import { useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
+import { getMyNotificationsAction } from "@/actions/notifications";
 import { BrandLogo } from "@/components/brand-logo";
 import {
   LayoutDashboard,
@@ -53,6 +54,27 @@ interface CustomerSidebarProps {
 export function CustomerSidebar({ user, onClose }: CustomerSidebarProps) {
   const pathname = usePathname();
   const [signingOut, startSignOut] = useTransition();
+  const [unreadNotifications, setUnreadNotifications] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      try {
+        const res = await getMyNotificationsAction(1);
+        if (!cancelled) setUnreadNotifications(res.unreadCount);
+      } catch {
+        if (!cancelled) setUnreadNotifications(0);
+      }
+    }
+
+    load();
+    const timer = setInterval(load, 45000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, []);
 
   function isActive(href: string) {
     if (href === "/customer/dashboard") return pathname === "/customer/dashboard";
@@ -97,6 +119,8 @@ export function CustomerSidebar({ user, onClose }: CustomerSidebarProps) {
               {section.items.map((item) => {
                 const Icon = item.icon;
                 const active = isActive(item.href);
+                const count =
+                  item.href === "/customer/notifications" ? unreadNotifications : 0;
                 return (
                   <Link
                     key={item.href}
@@ -115,9 +139,13 @@ export function CustomerSidebar({ user, onClose }: CustomerSidebarProps) {
                         active ? "text-orange-500" : "text-gray-400"
                       )}
                     />
-                    {item.label}
-                    {active && (
-                      <div className="ml-auto h-1.5 w-1.5 rounded-full bg-orange-500" />
+                    <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                    {count > 0 ? (
+                      <span className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-orange-500 px-1.5 text-[10px] font-bold leading-none text-white">
+                        {count > 99 ? "99+" : count}
+                      </span>
+                    ) : (
+                      active && <div className="ml-auto h-1.5 w-1.5 rounded-full bg-orange-500" />
                     )}
                   </Link>
                 );
