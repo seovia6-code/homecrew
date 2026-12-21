@@ -32,5 +32,5 @@
     ".next/dev/types/**/*.ts",
     "**/*.mts"
   ],
-  "exclude": ["node_modules", "e2e", "src/tests"]
+  "exclude": ["node_modules", "e2e", "src/tests", "scripts/mongo-to-postgres"]
 }
