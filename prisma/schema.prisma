@@ -1,13 +1,13 @@
-// Construction Management System — Prisma Schema (MongoDB)
+// Construction Management System — Prisma Schema (PostgreSQL)
 
 generator client {
-  provider = "prisma-client-js"
-  output   = "../src/generated/prisma"
+  provider        = "prisma-client-js"
+  output          = "../src/generated/prisma"
   previewFeatures = []
 }
 
 datasource db {
-  provider = "mongodb"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
@@ -143,7 +143,7 @@ enum IssueSeverity {
 // ============================================================
 
 model User {
-  id            String    @id @default(auto()) @map("_id") @db.ObjectId
+  id            String    @id @default(cuid())
   name          String
   email         String    @unique
   emailVerified DateTime?
@@ -153,7 +153,7 @@ model User {
   avatar        String?
   password      String?
   role          UserRole  @default(CLIENT)
-  staffRoleId   String?   @db.ObjectId
+  staffRoleId   String?
   isActive      Boolean   @default(true)
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
@@ -176,39 +176,39 @@ model User {
   sentMessages       Message[]        @relation("MessageSender")
 
   /// Trader's own team (My Team page). Empty teamRoles = use default roles.
-  teamMembers        TraderTeamMember[]
-  teamRoles          String[]
+  teamMembers TraderTeamMember[]
+  teamRoles   String[]
 
   /// Marketplace (quotes / jobs)
-  postedJobs         MarketplaceJob[] @relation("JobClient")
-  jobInvitations     JobInvitation[]  @relation("InvitationTrader")
-  quotes             Quote[]          @relation("QuoteTrader")
-  feeLedgerEntries   FeeLedger[]      @relation("FeeTrader")
-  payouts            Payout[]         @relation("PayoutTrader")
-  disputesRaised     Dispute[]        @relation("DisputeRaiser")
-  reviewsGiven       JobReview[]      @relation("ReviewClient")
-  reviewsReceived    JobReview[]      @relation("ReviewTrader")
+  postedJobs       MarketplaceJob[] @relation("JobClient")
+  jobInvitations   JobInvitation[]  @relation("InvitationTrader")
+  quotes           Quote[]          @relation("QuoteTrader")
+  feeLedgerEntries FeeLedger[]      @relation("FeeTrader")
+  payouts          Payout[]         @relation("PayoutTrader")
+  disputesRaised   Dispute[]        @relation("DisputeRaiser")
+  reviewsGiven     JobReview[]      @relation("ReviewClient")
+  reviewsReceived  JobReview[]      @relation("ReviewTrader")
 
   /// Stripe Connect (traders)
-  stripeAccountId       String?
-  stripeCustomerId      String?
-  stripeOnboardingDone  Boolean @default(false)
-  stripePayoutsEnabled  Boolean @default(false)
-  feePaymentMethodId    String?
+  stripeAccountId      String?
+  stripeCustomerId     String?
+  stripeOnboardingDone Boolean @default(false)
+  stripePayoutsEnabled Boolean @default(false)
+  feePaymentMethodId   String?
 
   /// Quote credits (1 credit = 1 marketplace quote). Subscription bypasses credits.
-  quoteCredits          Int     @default(0)
+  quoteCredits Int @default(0)
 
-  creditPurchases       CreditPurchase[]
-  subscriptions         TraderSubscription[]
-  platformInvoices      PlatformInvoice[]  @relation("InvoiceTrader")
+  creditPurchases  CreditPurchase[]
+  subscriptions    TraderSubscription[]
+  platformInvoices PlatformInvoice[]    @relation("InvoiceTrader")
 
   @@map("users")
 }
 
 // Admin-managed staff roles (Manager, Employee, etc.)
 model StaffRole {
-  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  id          String   @id @default(cuid())
   name        String
   key         String   @unique
   description String?
@@ -230,7 +230,7 @@ model StaffRole {
 // ============================================================
 
 model PasswordResetToken {
-  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  id        String   @id @default(cuid())
   email     String
   token     String   @unique
   expires   DateTime
@@ -240,7 +240,7 @@ model PasswordResetToken {
 }
 
 model EmailVerificationToken {
-  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  id        String   @id @default(cuid())
   email     String
   token     String   @unique
   expires   DateTime
@@ -251,7 +251,7 @@ model EmailVerificationToken {
 
 /// Pending signup — OTP must succeed before User row is created
 model SignupOtp {
-  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  id        String   @id @default(cuid())
   email     String
   /// bcrypt hash of 6-digit OTP
   codeHash  String
@@ -267,7 +267,7 @@ model SignupOtp {
 
 /// Forgot-password OTP (email must verify before new password is set)
 model PasswordResetOtp {
-  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  id        String   @id @default(cuid())
   email     String
   codeHash  String
   attempts  Int      @default(0)
@@ -280,7 +280,7 @@ model PasswordResetOtp {
 
 /// Login OTP — email code sign-in for existing accounts
 model LoginOtp {
-  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  id        String   @id @default(cuid())
   email     String
   codeHash  String
   attempts  Int      @default(0)
@@ -292,9 +292,9 @@ model LoginOtp {
 }
 
 model RefreshToken {
-  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  id        String   @id @default(cuid())
   token     String   @unique
-  userId    String   @db.ObjectId
+  userId    String
   expires   DateTime
   revoked   Boolean  @default(false)
   createdAt DateTime @default(now())
@@ -309,7 +309,7 @@ model RefreshToken {
 // ============================================================
 
 model Client {
-  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  id        String   @id @default(cuid())
   name      String
   email     String?  @unique
   phone     String?
@@ -336,7 +336,7 @@ model Client {
 // ============================================================
 
 model Project {
-  id               String        @id @default(auto()) @map("_id") @db.ObjectId
+  id               String        @id @default(cuid())
   name             String
   code             String        @unique
   description      String?
@@ -362,31 +362,31 @@ model Project {
   createdAt        DateTime      @default(now())
   updatedAt        DateTime      @updatedAt
 
-  clientId  String  @db.ObjectId
-  managerId String? @db.ObjectId
+  clientId  String
+  managerId String?
 
-  client      Client              @relation(fields: [clientId], references: [id])
-  manager     User?               @relation("ProjectManager", fields: [managerId], references: [id])
-  milestones  Milestone[]
-  tasks       Task[]
-  contractors ProjectContractor[]
-  materials   ProjectMaterial[]
-  directMaterials Material[]      @relation("ProjectMaterialDirect")
-  equipment   ProjectEquipment[]
-  documents   Document[]
-  siteReports SiteReport[]
-  invoices    Invoice[]
-  issues      Issue[]
-  expenses    Expense[]
-  members     ClientProject[]
+  client          Client              @relation(fields: [clientId], references: [id])
+  manager         User?               @relation("ProjectManager", fields: [managerId], references: [id])
+  milestones      Milestone[]
+  tasks           Task[]
+  contractors     ProjectContractor[]
+  materials       ProjectMaterial[]
+  directMaterials Material[]          @relation("ProjectMaterialDirect")
+  equipment       ProjectEquipment[]
+  documents       Document[]
+  siteReports     SiteReport[]
+  invoices        Invoice[]
+  issues          Issue[]
+  expenses        Expense[]
+  members         ClientProject[]
 
   @@map("projects")
 }
 
 model ClientProject {
-  id        String   @id @default(auto()) @map("_id") @db.ObjectId
-  projectId String   @db.ObjectId
-  userId    String   @db.ObjectId
+  id        String   @id @default(cuid())
+  projectId String
+  userId    String
   role      String   @default("MEMBER")
   createdAt DateTime @default(now())
 
@@ -402,7 +402,7 @@ model ClientProject {
 // ============================================================
 
 model Milestone {
-  id          String          @id @default(auto()) @map("_id") @db.ObjectId
+  id          String          @id @default(cuid())
   name        String
   title       String?
   description String?
@@ -414,7 +414,7 @@ model Milestone {
   createdAt   DateTime        @default(now())
   updatedAt   DateTime        @updatedAt
 
-  projectId String @db.ObjectId
+  projectId String
 
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
   tasks   Task[]
@@ -423,7 +423,7 @@ model Milestone {
 }
 
 model Task {
-  id             String       @id @default(auto()) @map("_id") @db.ObjectId
+  id             String       @id @default(cuid())
   title          String
   description    String?
   status         TaskStatus   @default(TODO)
@@ -437,10 +437,10 @@ model Task {
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
-  projectId   String  @db.ObjectId
-  milestoneId String? @db.ObjectId
-  assigneeId  String? @db.ObjectId
-  creatorId   String  @db.ObjectId
+  projectId   String
+  milestoneId String?
+  assigneeId  String?
+  creatorId   String
 
   project   Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
   milestone Milestone? @relation(fields: [milestoneId], references: [id])
@@ -456,7 +456,7 @@ model Task {
 // ============================================================
 
 model Contractor {
-  id             String         @id @default(auto()) @map("_id") @db.ObjectId
+  id             String         @id @default(cuid())
   name           String
   company        String?
   type           ContractorType @default(GENERAL)
@@ -482,15 +482,15 @@ model Contractor {
 }
 
 model ProjectContractor {
-  id            String    @id @default(auto()) @map("_id") @db.ObjectId
+  id            String    @id @default(cuid())
   contractValue Float     @default(0)
   startDate     DateTime?
   endDate       DateTime?
   notes         String?
   createdAt     DateTime  @default(now())
 
-  projectId    String @db.ObjectId
-  contractorId String @db.ObjectId
+  projectId    String
+  contractorId String
 
   project    Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
   contractor Contractor @relation(fields: [contractorId], references: [id])
@@ -504,7 +504,7 @@ model ProjectContractor {
 // ============================================================
 
 model Material {
-  id           String       @id @default(auto()) @map("_id") @db.ObjectId
+  id           String       @id @default(cuid())
   name         String
   description  String?
   unit         MaterialUnit @default(PIECE)
@@ -515,18 +515,18 @@ model Material {
   minimumStock Float?
   category     String?
   supplier     String?
-  projectId    String?      @db.ObjectId
+  projectId    String?
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
 
-  project          Project?         @relation("ProjectMaterialDirect", fields: [projectId], references: [id])
+  project          Project?          @relation("ProjectMaterialDirect", fields: [projectId], references: [id])
   projectMaterials ProjectMaterial[]
 
   @@map("materials")
 }
 
 model ProjectMaterial {
-  id           String    @id @default(auto()) @map("_id") @db.ObjectId
+  id           String    @id @default(cuid())
   quantity     Float
   usedQuantity Float     @default(0)
   unitPrice    Float
@@ -536,8 +536,8 @@ model ProjectMaterial {
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
-  projectId  String @db.ObjectId
-  materialId String @db.ObjectId
+  projectId  String
+  materialId String
 
   project  Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
   material Material @relation(fields: [materialId], references: [id])
@@ -550,7 +550,7 @@ model ProjectMaterial {
 // ============================================================
 
 model Equipment {
-  id           String          @id @default(auto()) @map("_id") @db.ObjectId
+  id           String          @id @default(cuid())
   name         String
   type         String?
   model        String?
@@ -569,15 +569,15 @@ model Equipment {
 }
 
 model ProjectEquipment {
-  id          String    @id @default(auto()) @map("_id") @db.ObjectId
-  startDate   DateTime?
-  endDate     DateTime?
-  totalCost   Float     @default(0)
-  notes       String?
-  createdAt   DateTime  @default(now())
+  id        String    @id @default(cuid())
+  startDate DateTime?
+  endDate   DateTime?
+  totalCost Float     @default(0)
+  notes     String?
+  createdAt DateTime  @default(now())
 
-  projectId   String @db.ObjectId
-  equipmentId String @db.ObjectId
+  projectId   String
+  equipmentId String
 
   project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
   equipment Equipment @relation(fields: [equipmentId], references: [id])
@@ -590,7 +590,7 @@ model ProjectEquipment {
 // ============================================================
 
 model Document {
-  id        String       @id @default(auto()) @map("_id") @db.ObjectId
+  id        String       @id @default(cuid())
   name      String
   type      DocumentType @default(OTHER)
   fileUrl   String
@@ -601,8 +601,8 @@ model Document {
   createdAt DateTime     @default(now())
   updatedAt DateTime     @updatedAt
 
-  projectId    String @db.ObjectId
-  uploadedById String @db.ObjectId
+  projectId    String
+  uploadedById String
 
   project    Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
   uploadedBy User    @relation(fields: [uploadedById], references: [id])
@@ -615,7 +615,7 @@ model Document {
 // ============================================================
 
 model SiteReport {
-  id               String   @id @default(auto()) @map("_id") @db.ObjectId
+  id               String   @id @default(cuid())
   reportDate       DateTime @default(now())
   weatherCondition String?
   weather          String?
@@ -634,8 +634,8 @@ model SiteReport {
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
-  projectId  String @db.ObjectId
-  reporterId String @db.ObjectId
+  projectId  String
+  reporterId String
 
   project  Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
   reporter User    @relation(fields: [reporterId], references: [id])
@@ -648,7 +648,7 @@ model SiteReport {
 // ============================================================
 
 model Invoice {
-  id            String        @id @default(auto()) @map("_id") @db.ObjectId
+  id            String        @id @default(cuid())
   invoiceNo     String        @unique
   invoiceNumber String?
   status        InvoiceStatus @default(DRAFT)
@@ -662,17 +662,17 @@ model Invoice {
   paidAmount    Float         @default(0)
   terms         String?
   notes         String?
-  createdById   String?       @db.ObjectId
+  createdById   String?
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 
-  projectId    String  @db.ObjectId
-  clientId     String? @db.ObjectId
-  contractorId String? @db.ObjectId
+  projectId    String
+  clientId     String?
+  contractorId String?
 
-  project    Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  client     Client?     @relation(fields: [clientId], references: [id])
-  contractor Contractor? @relation(fields: [contractorId], references: [id])
+  project    Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  client     Client?       @relation(fields: [clientId], references: [id])
+  contractor Contractor?   @relation(fields: [contractorId], references: [id])
   payments   Payment[]
   lineItems  InvoiceItem[]
 
@@ -680,14 +680,14 @@ model Invoice {
 }
 
 model InvoiceItem {
-  id          String @id @default(auto()) @map("_id") @db.ObjectId
+  id          String @id @default(cuid())
   description String
   quantity    Float  @default(1)
   unitPrice   Float
   totalPrice  Float
   order       Int    @default(0)
 
-  invoiceId String @db.ObjectId
+  invoiceId String
 
   invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
 
@@ -695,7 +695,7 @@ model InvoiceItem {
 }
 
 model Payment {
-  id            String        @id @default(auto()) @map("_id") @db.ObjectId
+  id            String        @id @default(cuid())
   amount        Float
   method        PaymentMethod @default(BANK_TRANSFER)
   transactionId String?
@@ -703,7 +703,7 @@ model Payment {
   notes         String?
   createdAt     DateTime      @default(now())
 
-  invoiceId String @db.ObjectId
+  invoiceId String
 
   invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
 
@@ -715,22 +715,22 @@ model Payment {
 // ============================================================
 
 model Expense {
-  id             String   @id @default(auto()) @map("_id") @db.ObjectId
-  title          String
-  category       String
-  amount         Float
-  expenseDate    DateTime @default(now())
-  description    String?
-  receipt        String?
-  vendor         String?
-  submittedById  String?  @db.ObjectId
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  id            String   @id @default(cuid())
+  title         String
+  category      String
+  amount        Float
+  expenseDate   DateTime @default(now())
+  description   String?
+  receipt       String?
+  vendor        String?
+  submittedById String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
-  projectId String? @db.ObjectId
+  projectId String?
 
-  project       Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  submittedBy   User?    @relation("ExpenseSubmitter", fields: [submittedById], references: [id])
+  project     Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  submittedBy User?    @relation("ExpenseSubmitter", fields: [submittedById], references: [id])
 
   @@map("expenses")
 }
@@ -740,7 +740,7 @@ model Expense {
 // ============================================================
 
 model Issue {
-  id          String        @id @default(auto()) @map("_id") @db.ObjectId
+  id          String        @id @default(cuid())
   title       String
   description String?
   status      IssueStatus   @default(OPEN)
@@ -752,13 +752,13 @@ model Issue {
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
 
-  projectId  String  @db.ObjectId
-  reporterId String  @db.ObjectId
-  assigneeId String? @db.ObjectId
+  projectId  String
+  reporterId String
+  assigneeId String?
 
-  project  Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  reporter User     @relation("IssueReporter", fields: [reporterId], references: [id])
-  assignee User?    @relation("IssueAssignee", fields: [assigneeId], references: [id])
+  project  Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  reporter User      @relation("IssueReporter", fields: [reporterId], references: [id])
+  assignee User?     @relation("IssueAssignee", fields: [assigneeId], references: [id])
   comments Comment[]
 
   @@map("issues")
@@ -769,14 +769,14 @@ model Issue {
 // ============================================================
 
 model Comment {
-  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  id        String   @id @default(cuid())
   content   String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  authorId String  @db.ObjectId
-  taskId   String? @db.ObjectId
-  issueId  String? @db.ObjectId
+  authorId String
+  taskId   String?
+  issueId  String?
 
   author User   @relation(fields: [authorId], references: [id])
   task   Task?  @relation(fields: [taskId], references: [id], onDelete: Cascade)
@@ -790,17 +790,19 @@ model Comment {
 // ============================================================
 
 model Notification {
-  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  id        String   @id @default(cuid())
   title     String
   message   String
   type      String   @default("INFO")
   isRead    Boolean  @default(false)
   link      String?
-  /** Logical event id for uniqueness (e.g. service_request:{id}:ACCEPTED). Optional for legacy rows. */
+  /**
+   * Logical event id for uniqueness (e.g. service_request:{id}:ACCEPTED). Optional for legacy rows.
+   */
   eventKey  String?
   createdAt DateTime @default(now())
 
-  userId String @db.ObjectId
+  userId String
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -813,7 +815,7 @@ model Notification {
 // ============================================================
 
 model Service {
-  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  id           String   @id @default(cuid())
   title        String
   description  String
   category     String
@@ -821,49 +823,51 @@ model Service {
   priceTo      Float?
   priceUnit    String?
   isActive     Boolean  @default(true)
-  contractorId String   @db.ObjectId
+  contractorId String
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
   contractor User             @relation("ContractorServices", fields: [contractorId], references: [id])
   requests   ServiceRequest[]
 
+  @@index([contractorId])
+  @@index([category, isActive])
   @@map("services")
 }
 
 model ServiceRequest {
-  id               String               @id @default(auto()) @map("_id") @db.ObjectId
+  id               String               @id @default(cuid())
   message          String?
   location         String?
   /// Customer proposed / agreed job value for this service
   budget           Float?
   status           ServiceRequestStatus @default(PENDING)
-  serviceId        String               @db.ObjectId
-  clientId         String               @db.ObjectId
+  serviceId        String
+  clientId         String
   /// Payable marketplace job created when contractor accepts.
-  /// @unique required for Prisma 1:1. Mongo unique+null is awkward; app enforces
-  /// idempotent deal create. Prefer sparse unique index in Mongo if recreating indexes.
-  marketplaceJobId String? @unique @db.ObjectId
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  marketplaceJobId String?              @unique
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
 
   service        Service         @relation(fields: [serviceId], references: [id])
   client         User            @relation("ClientRequests", fields: [clientId], references: [id])
   messages       Message[]
   marketplaceJob MarketplaceJob? @relation(fields: [marketplaceJobId], references: [id])
 
+  @@index([clientId])
+  @@index([serviceId])
   @@map("service_requests")
 }
 
 model Message {
-  id               String   @id @default(auto()) @map("_id") @db.ObjectId
+  id               String   @id @default(cuid())
   body             String   @default("")
   attachmentUrl    String?
   attachmentName   String?
   attachmentMime   String?
   attachmentSize   Int?
-  serviceRequestId String   @db.ObjectId
-  senderId         String   @db.ObjectId
+  serviceRequestId String
+  senderId         String
   createdAt        DateTime @default(now())
 
   serviceRequest ServiceRequest @relation(fields: [serviceRequestId], references: [id])
@@ -878,7 +882,7 @@ model Message {
 // ============================================================
 
 model SmtpSettings {
-  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  id        String   @id @default(cuid())
   host      String
   port      Int      @default(587)
   secure    Boolean  @default(false)
@@ -894,7 +898,7 @@ model SmtpSettings {
 }
 
 model EmailTemplate {
-  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  id          String   @id @default(cuid())
   key         String   @unique
   name        String
   subject     String
@@ -1027,59 +1031,59 @@ enum DisputeStatus {
 
 /// Singleton-style admin-editable rates (key = "default")
 model PricingConfig {
-  id                     String                   @id @default(auto()) @map("_id") @db.ObjectId
-  key                    String                   @unique @default("default")
-  traderFeeType          TraderFeeType            @default(LEAD_BY_SIZE)
-  traderFeeRate          Float                    @default(0.10)
-  traderFeeCap           Float?
-  protectionFeeEnabled   Boolean                  @default(true)
-  protectionFeeRate      Float                    @default(0.03)
-  protectionFeeDefault   ProtectionDefaultMode    @default(OPT_IN)
-  unprotectedReleaseAt   UnprotectedReleaseTiming @default(JOB_START)
-  quoteValidDays         Int                      @default(14)
-  invitationExpiryHours  Int                      @default(48)
-  autoConfirmDays        Int                      @default(5)
-  matchingInviteCount    Int                      @default(3)
-  maxReassignments       Int                      @default(6)
+  id                    String                   @id @default(cuid())
+  key                   String                   @unique @default("default")
+  traderFeeType         TraderFeeType            @default(LEAD_BY_SIZE)
+  traderFeeRate         Float                    @default(0.10)
+  traderFeeCap          Float?
+  protectionFeeEnabled  Boolean                  @default(true)
+  protectionFeeRate     Float                    @default(0.03)
+  protectionFeeDefault  ProtectionDefaultMode    @default(OPT_IN)
+  unprotectedReleaseAt  UnprotectedReleaseTiming @default(JOB_START)
+  quoteValidDays        Int                      @default(14)
+  invitationExpiryHours Int                      @default(48)
+  autoConfirmDays       Int                      @default(5)
+  matchingInviteCount   Int                      @default(3)
+  maxReassignments      Int                      @default(6)
   /// Always GBP (£) — platform is single-currency.
-  leadCurrency           String                   @default("GBP")
+  leadCurrency          String                   @default("GBP")
   /// Budget under this → SMALL (default £1,000)
-  smallBudgetMax         Float                    @default(1000)
+  smallBudgetMax        Float                    @default(1000)
   /// Budget under this (and ≥ smallBudgetMax) → MEDIUM; else LARGE (default £10,000)
-  mediumBudgetMax        Float                    @default(10000)
-  smallLeadMin           Float                    @default(8)
-  smallLeadMax           Float                    @default(12)
-  smallLeadDefault       Float                    @default(10)
-  mediumLeadMin          Float                    @default(12)
-  mediumLeadMax          Float                    @default(25)
-  mediumLeadDefault      Float                    @default(18)
-  largeLeadMin           Float                    @default(25)
-  largeLeadMax           Float                    @default(100)
-  largeLeadDefault       Float                    @default(37.5)
+  mediumBudgetMax       Float                    @default(10000)
+  smallLeadMin          Float                    @default(8)
+  smallLeadMax          Float                    @default(12)
+  smallLeadDefault      Float                    @default(10)
+  mediumLeadMin         Float                    @default(12)
+  mediumLeadMax         Float                    @default(25)
+  mediumLeadDefault     Float                    @default(18)
+  largeLeadMin          Float                    @default(25)
+  largeLeadMax          Float                    @default(100)
+  largeLeadDefault      Float                    @default(37.5)
   /// Success fee by job value: [{ min, max|null, fee }, ...] (GBP)
-  successFeeTiers        Json?
+  successFeeTiers       Json?
   /// Platform commission on accepted quote (trader pays), e.g. 0.08 = 8%
-  commissionRate         Float                    @default(0.08)
-  commissionMin          Float                    @default(0)
-  commissionMax          Float?
+  commissionRate        Float                    @default(0.08)
+  commissionMin         Float                    @default(0)
+  commissionMax         Float?
   /// Credits: price per pack and how many quotes that pack unlocks
-  creditPackPrice        Float                    @default(25)
-  creditPackSize         Int                      @default(5)
+  creditPackPrice       Float                    @default(25)
+  creditPackSize        Int                      @default(5)
   /// Monthly subscription (£) — unlimited quotes while ACTIVE
-  subscriptionPrice      Float                    @default(49)
-  subscriptionDays       Int                      @default(30)
+  subscriptionPrice     Float                    @default(49)
+  subscriptionDays      Int                      @default(30)
   /// Per-category overrides: { "Plumbing": { traderFeeRate: 0.08, traderFeeCap: 5000 } }
-  categoryOverrides      Json?
-  termsVersion           String                   @default("v1.0")
-  updatedById            String?                  @db.ObjectId
-  createdAt              DateTime                 @default(now())
-  updatedAt              DateTime                 @updatedAt
+  categoryOverrides     Json?
+  termsVersion          String                   @default("v1.0")
+  updatedById           String?
+  createdAt             DateTime                 @default(now())
+  updatedAt             DateTime                 @updatedAt
 
   @@map("pricing_config")
 }
 
 model MarketplaceJob {
-  id               String               @id @default(auto()) @map("_id") @db.ObjectId
+  id               String               @id @default(cuid())
   title            String
   description      String
   category         String
@@ -1094,10 +1098,10 @@ model MarketplaceJob {
   startDate        DateTime?
   completedAt      DateTime?
   confirmedAt      DateTime?
-  clientId         String               @db.ObjectId
-  acceptedQuoteId  String?              @db.ObjectId
+  clientId         String
+  acceptedQuoteId  String?
   /// Optional link back to a service listing / request deal
-  serviceId        String?              @db.ObjectId
+  serviceId        String?
   /// Total paid so far (supports full or installment payments)
   amountPaid       Float                @default(0)
   /// true = homeowner pays after work is complete; false = pay before trader starts
@@ -1105,7 +1109,7 @@ model MarketplaceJob {
   createdAt        DateTime             @default(now())
   updatedAt        DateTime             @updatedAt
 
-  client         User             @relation("JobClient", fields: [clientId], references: [id])
+  client         User                 @relation("JobClient", fields: [clientId], references: [id])
   invitations    JobInvitation[]
   quotes         Quote[]
   payments       MarketplacePayment[]
@@ -1120,10 +1124,10 @@ model MarketplaceJob {
 }
 
 model JobReview {
-  id        String   @id @default(auto()) @map("_id") @db.ObjectId
-  jobId     String   @unique @db.ObjectId
-  clientId  String   @db.ObjectId
-  traderId  String   @db.ObjectId
+  id        String   @id @default(cuid())
+  jobId     String   @unique
+  clientId  String
+  traderId  String
   rating    Int
   comment   String?
   createdAt DateTime @default(now())
@@ -1137,9 +1141,9 @@ model JobReview {
 }
 
 model JobInvitation {
-  id        String           @id @default(auto()) @map("_id") @db.ObjectId
-  jobId     String           @db.ObjectId
-  traderId  String           @db.ObjectId
+  id        String           @id @default(cuid())
+  jobId     String
+  traderId  String
   status    InvitationStatus @default(SENT)
   rank      Int              @default(1)
   sentAt    DateTime         @default(now())
@@ -1157,22 +1161,22 @@ model JobInvitation {
 }
 
 model Quote {
-  id          String      @id @default(auto()) @map("_id") @db.ObjectId
-  jobId       String      @db.ObjectId
-  traderId    String      @db.ObjectId
-  amount      Float
-  scope       String?
-  startDate   DateTime?
-  validUntil  DateTime
-  status      QuoteStatus @default(SUBMITTED)
+  id                String      @id @default(cuid())
+  jobId             String
+  traderId          String
+  amount            Float
+  scope             String?
+  startDate         DateTime?
+  validUntil        DateTime
+  status            QuoteStatus @default(SUBMITTED)
   /// Homeowner note when requesting a revised quote
   changeRequestNote String?
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
 
-  job      MarketplaceJob         @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  trader   User                   @relation("QuoteTrader", fields: [traderId], references: [id])
-  payments MarketplacePayment[]
+  job       MarketplaceJob       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  trader    User                 @relation("QuoteTrader", fields: [traderId], references: [id])
+  payments  MarketplacePayment[]
   feeLedger FeeLedger?
 
   @@index([jobId, status])
@@ -1181,24 +1185,24 @@ model Quote {
 }
 
 model MarketplacePayment {
-  id                       String                   @id @default(auto()) @map("_id") @db.ObjectId
-  jobId                    String                   @db.ObjectId
-  quoteId                  String                   @db.ObjectId
+  id                      String                   @id @default(cuid())
+  jobId                   String
+  quoteId                 String
   /// Amount charged in this payment (installment or full)
-  customerTotal            Float
-  protectionOptedIn        Boolean                  @default(false)
-  protectionFee            Float                    @default(0)
+  customerTotal           Float
+  protectionOptedIn       Boolean                  @default(false)
+  protectionFee           Float                    @default(0)
   /// Agreed quote / job total at time of charge
-  quoteAmount              Float
-  termsVersion             String
-  stripePaymentIntentId    String?
-  stripeCheckoutSessionId  String?
-  status                   MarketplacePaymentStatus @default(PENDING)
+  quoteAmount             Float
+  termsVersion            String
+  stripePaymentIntentId   String?
+  stripeCheckoutSessionId String?
+  status                  MarketplacePaymentStatus @default(PENDING)
   /// 1 = first payment (platform commission taken here)
-  sequence                 Int                      @default(1)
-  takesCommission          Boolean                  @default(false)
-  createdAt                DateTime                 @default(now())
-  updatedAt                DateTime                 @updatedAt
+  sequence                Int                      @default(1)
+  takesCommission         Boolean                  @default(false)
+  createdAt               DateTime                 @default(now())
+  updatedAt               DateTime                 @updatedAt
 
   job   MarketplaceJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
   quote Quote          @relation(fields: [quoteId], references: [id])
@@ -1210,9 +1214,9 @@ model MarketplacePayment {
 }
 
 model FeeLedger {
-  id                    String          @id @default(auto()) @map("_id") @db.ObjectId
-  quoteId               String          @unique @db.ObjectId
-  traderId              String          @db.ObjectId
+  id                    String          @id @default(cuid())
+  quoteId               String          @unique
+  traderId              String
   amount                Float
   status                FeeLedgerStatus @default(PENDING)
   /// Stripe PaymentIntent when trader pays commission
@@ -1230,8 +1234,8 @@ model FeeLedger {
 }
 
 model CreditPurchase {
-  id                    String               @id @default(auto()) @map("_id") @db.ObjectId
-  traderId              String               @db.ObjectId
+  id                    String               @id @default(cuid())
+  traderId              String
   credits               Int
   amount                Float
   status                CreditPurchaseStatus @default(PENDING)
@@ -1247,8 +1251,8 @@ model CreditPurchase {
 }
 
 model TraderSubscription {
-  id                    String             @id @default(auto()) @map("_id") @db.ObjectId
-  traderId              String             @db.ObjectId
+  id                    String             @id @default(cuid())
+  traderId              String
   status                SubscriptionStatus @default(ACTIVE)
   price                 Float
   startsAt              DateTime           @default(now())
@@ -1266,21 +1270,21 @@ model TraderSubscription {
 
 /// Platform billing record (commission / credits / subscription)
 model PlatformInvoice {
-  id           String                @id @default(auto()) @map("_id") @db.ObjectId
-  invoiceNo    String                @unique
-  traderId     String                @db.ObjectId
-  kind         PlatformInvoiceKind
-  status       PlatformInvoiceStatus @default(SENT)
-  amount       Float
-  description  String
-  quoteId      String?               @db.ObjectId
-  jobId        String?               @db.ObjectId
-  feeLedgerId  String?               @db.ObjectId
-  purchaseId   String?               @db.ObjectId
-  subscriptionId String?             @db.ObjectId
-  paidAt       DateTime?
-  createdAt    DateTime              @default(now())
-  updatedAt    DateTime              @updatedAt
+  id             String                @id @default(cuid())
+  invoiceNo      String                @unique
+  traderId       String
+  kind           PlatformInvoiceKind
+  status         PlatformInvoiceStatus @default(SENT)
+  amount         Float
+  description    String
+  quoteId        String?
+  jobId          String?
+  feeLedgerId    String?
+  purchaseId     String?
+  subscriptionId String?
+  paidAt         DateTime?
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
 
   trader User @relation("InvoiceTrader", fields: [traderId], references: [id])
 
@@ -1296,9 +1300,9 @@ enum PayoutTransferStatus {
 }
 
 model Payout {
-  id               String               @id @default(auto()) @map("_id") @db.ObjectId
-  traderId         String               @db.ObjectId
-  jobId            String               @db.ObjectId
+  id               String               @id @default(cuid())
+  traderId         String
+  jobId            String
   netAmount        Float
   stripeTransferId String?
   status           PayoutTransferStatus @default(PENDING)
@@ -1317,9 +1321,9 @@ model Payout {
 }
 
 model Dispute {
-  id         String        @id @default(auto()) @map("_id") @db.ObjectId
-  jobId      String        @db.ObjectId
-  raisedById String        @db.ObjectId
+  id         String        @id @default(cuid())
+  jobId      String
+  raisedById String
   reason     String
   status     DisputeStatus @default(OPEN)
   resolution String?
@@ -1334,7 +1338,7 @@ model Dispute {
 }
 
 model AuditLog {
-  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  id        String   @id @default(cuid())
   entity    String
   entityId  String
   action    String
@@ -1349,8 +1353,8 @@ model AuditLog {
 }
 
 model TraderTeamMember {
-  id        String   @id @default(auto()) @map("_id") @db.ObjectId
-  traderId  String   @db.ObjectId
+  id        String   @id @default(cuid())
+  traderId  String
   name      String
   role      String
   phone     String   @default("")
