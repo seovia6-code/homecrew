@@ -158,22 +158,24 @@ model User {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
-  staffRole          StaffRole?       @relation(fields: [staffRoleId], references: [id], onDelete: SetNull)
-  managedProjects    Project[]        @relation("ProjectManager")
-  assignedTasks      Task[]           @relation("TaskAssignee")
-  createdTasks       Task[]           @relation("TaskCreator")
-  siteReports        SiteReport[]
-  uploadedDocuments  Document[]
-  issues             Issue[]          @relation("IssueReporter")
-  issueAssignees     Issue[]          @relation("IssueAssignee")
-  comments           Comment[]
-  notifications      Notification[]
-  clientProjects     ClientProject[]
-  refreshTokens      RefreshToken[]
-  expenses           Expense[]        @relation("ExpenseSubmitter")
-  contractorServices Service[]        @relation("ContractorServices")
-  serviceRequests    ServiceRequest[] @relation("ClientRequests")
-  sentMessages       Message[]        @relation("MessageSender")
+  staffRole           StaffRole?       @relation(fields: [staffRoleId], references: [id], onDelete: SetNull)
+  managedProjects     Project[]        @relation("ProjectManager")
+  assignedTasks       Task[]           @relation("TaskAssignee")
+  createdTasks        Task[]           @relation("TaskCreator")
+  siteReports         SiteReport[]
+  uploadedDocuments   Document[]
+  issues              Issue[]          @relation("IssueReporter")
+  issueAssignees      Issue[]          @relation("IssueAssignee")
+  comments            Comment[]
+  notifications       Notification[]
+  clientProjects      ClientProject[]
+  refreshTokens       RefreshToken[]
+  expenses            Expense[]        @relation("ExpenseSubmitter")
+  contractorServices  Service[]        @relation("ContractorServices")
+  serviceRequests     ServiceRequest[] @relation("ClientRequests")
+  sentMessages        Message[]        @relation("MessageSender")
+  jobMessagesSent     JobMessage[]     @relation("JobMessageSender")
+  jobMessagesAsTrader JobMessage[]     @relation("JobMessageTrader")
 
   /// Trader's own team (My Team page). Empty teamRoles = use default roles.
   teamMembers TraderTeamMember[]
@@ -1117,6 +1119,7 @@ model MarketplaceJob {
   disputes       Dispute[]
   review         JobReview?
   serviceRequest ServiceRequest?
+  messages       JobMessage[]
 
   @@index([clientId, status])
   @@index([category, status])
@@ -1368,4 +1371,22 @@ model TraderTeamMember {
 
   @@index([traderId])
   @@map("trader_team_members")
+}
+
+/// Pre-quote chat between a job's customer and one invited trader.
+model JobMessage {
+  id        String   @id @default(cuid())
+  body      String
+  jobId     String
+  /// The invited trader this conversation is with (one thread per job + trader).
+  traderId  String
+  senderId  String
+  createdAt DateTime @default(now())
+
+  job    MarketplaceJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  trader User           @relation("JobMessageTrader", fields: [traderId], references: [id])
+  sender User           @relation("JobMessageSender", fields: [senderId], references: [id])
+
+  @@index([jobId, traderId, createdAt])
+  @@map("job_messages")
 }

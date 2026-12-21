@@ -7,6 +7,7 @@ import { ArrowLeft, MapPin, BadgeCheck, ShieldAlert } from "lucide-react";
 import { markInvitationViewedAction } from "@/actions/marketplace/jobs";
 import { DeclineInvitationButton } from "@/components/marketplace/decline-invitation-button";
 import { SubmitQuoteForm } from "@/components/marketplace/submit-quote-form";
+import { JobChat } from "@/components/marketplace/job-chat";
 import { UpdateQuoteForm } from "@/components/marketplace/update-quote-form";
 import { getTraderQuoteAccess } from "@/lib/trader-billing";
 import { getTraderVerification } from "@/lib/trader-verification";
@@ -24,7 +25,7 @@ export default async function InvitationDetailPage({
 
   const inv = await prisma.jobInvitation.findUnique({
     where: { id },
-    include: { job: true },
+    include: { job: { include: { client: { select: { name: true } } } } },
   });
 
   if (!inv || inv.traderId !== session.user.id) notFound();
@@ -97,6 +98,19 @@ export default async function InvitationDetailPage({
             {inv.job.budgetMax != null ? `£${inv.job.budgetMax.toLocaleString("en-GB")}` : "—"}
           </p>
         )}
+
+        <div className="mt-5">
+          <JobChat
+            jobId={inv.jobId}
+            traderId={session.user.id}
+            currentUserId={session.user.id}
+            otherPartyName={inv.job.client.name.split(" — ")[0]}
+            label="Message customer"
+          />
+          <p className="mt-1.5 text-xs text-slate-400">
+            Have a question? Ask the customer before you send your quote.
+          </p>
+        </div>
 
         <div className="mt-5 rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm text-blue-900">
           <p className="flex items-center gap-2 font-semibold">

@@ -7,6 +7,7 @@ import { ArrowLeft, MapPin, Users, FileText } from "lucide-react";
 import { JobStatusTimeline } from "@/components/marketplace/job-status-timeline";
 import { BilingualAlert } from "@/components/ui/bilingual-alert";
 import { JobReviewForm } from "@/components/marketplace/job-review-form";
+import { JobChat } from "@/components/marketplace/job-chat";
 import { WhatsAppTraderLink } from "@/components/marketplace/whatsapp-trader-link";
 import { FlowBadge } from "@/components/marketplace/flow-badge";
 import { maintainLiveInvitations } from "@/lib/matching";
@@ -29,7 +30,7 @@ export default async function CustomerJobDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ accept?: string; paid?: string }>;
+  searchParams: Promise<{ accept?: string; paid?: string; chat?: string }>;
 }) {
   const session = await requireAuth([UserRole.CLIENT]);
   const { id } = await params;
@@ -285,6 +286,17 @@ export default async function CustomerJobDetailPage({
                 <span className="rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-slate-600 ring-1 ring-slate-200">
                   {inv.status}
                 </span>
+                <div className="basis-full">
+                  <JobChat
+                    jobId={job.id}
+                    traderId={inv.traderId}
+                    currentUserId={session.user.id}
+                    otherPartyName={inv.trader.name.split(" — ")[0]}
+                    label="Message trader"
+                    compact
+                    defaultOpen={sp.chat === inv.traderId}
+                  />
+                </div>
               </li>
             ))}
           </ul>
