@@ -8,6 +8,8 @@ import { JobStatusTimeline } from "@/components/marketplace/job-status-timeline"
 import { BilingualAlert } from "@/components/ui/bilingual-alert";
 import { JobReviewForm } from "@/components/marketplace/job-review-form";
 import { JobChat } from "@/components/marketplace/job-chat";
+import { PersonAvatar } from "@/components/ui/person-avatar";
+import { getAvatarUrl } from "@/lib/avatar";
 import { WhatsAppTraderLink } from "@/components/marketplace/whatsapp-trader-link";
 import { FlowBadge } from "@/components/marketplace/flow-badge";
 import { maintainLiveInvitations } from "@/lib/matching";
@@ -42,7 +44,7 @@ export default async function CustomerJobDetailPage({
       serviceRequest: { select: { id: true } },
       quotes: {
         orderBy: { createdAt: "desc" },
-        include: { trader: { select: { name: true, phone: true } } },
+        include: { trader: { select: { name: true, phone: true, avatar: true } } },
       },
       review: true,
     },
@@ -58,7 +60,7 @@ export default async function CustomerJobDetailPage({
   const invitations = await prisma.jobInvitation.findMany({
     where: { jobId: job.id },
     orderBy: { rank: "asc" },
-    include: { trader: { select: { name: true } } },
+    include: { trader: { select: { name: true, avatar: true } } },
   });
 
   const live = invitations.filter((i) =>
@@ -269,19 +271,26 @@ export default async function CustomerJobDetailPage({
                 key={inv.id}
                 className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50 px-4 py-3"
               >
-                <div>
-                  <p className="text-sm font-semibold text-slate-800">
-                    {inv.trader.name.split(" — ")[0]}
-                  </p>
-                  <p className="text-xs text-slate-400">
-                    Rank #{inv.rank} · expires{" "}
-                    {inv.expiresAt.toLocaleString("en-GB", {
-                      day: "numeric",
-                      month: "short",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
-                  </p>
+                <div className="flex items-center gap-3">
+                  <PersonAvatar
+                    name={inv.trader.name}
+                    photoUrl={getAvatarUrl(inv.trader.avatar)}
+                    className="h-9 w-9"
+                  />
+                  <div>
+                    <p className="text-sm font-semibold text-slate-800">
+                      {inv.trader.name.split(" — ")[0]}
+                    </p>
+                    <p className="text-xs text-slate-400">
+                      Rank #{inv.rank} · expires{" "}
+                      {inv.expiresAt.toLocaleString("en-GB", {
+                        day: "numeric",
+                        month: "short",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </p>
+                  </div>
                 </div>
                 <span className="rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-slate-600 ring-1 ring-slate-200">
                   {inv.status}
@@ -316,7 +325,14 @@ export default async function CustomerJobDetailPage({
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <p className="text-sm font-semibold">{q.trader.name.split(" — ")[0]}</p>
+                    <div className="flex items-center gap-2">
+                      <PersonAvatar
+                        name={q.trader.name}
+                        photoUrl={getAvatarUrl(q.trader.avatar)}
+                        className="h-8 w-8 text-xs"
+                      />
+                      <p className="text-sm font-semibold">{q.trader.name.split(" — ")[0]}</p>
+                    </div>
                     <p className="text-xs text-slate-400">
                       {q.status.replaceAll("_", " ")}
                       {q.scope ? ` · ${q.scope.slice(0, 80)}` : ""}

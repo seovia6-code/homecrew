@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { ServicesClient } from "./services-client";
 import { computeVerified } from "@/lib/stripe";
 import { normalizeUkPostcode, postcodesMatch } from "@/lib/uk-postcode";
+import { getAvatarUrl } from "@/lib/avatar";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "Find Tradesmen — HomeCreww" };
@@ -236,7 +237,7 @@ export default async function PublicServicesPage({
       verified,
       contractor: {
         name: s.contractor.name,
-        avatar: s.contractor.avatar,
+        avatar: getAvatarUrl(s.contractor.avatar),
         phone: s.contractor.phone,
       },
     };

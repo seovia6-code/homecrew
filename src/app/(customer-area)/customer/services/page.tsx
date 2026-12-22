@@ -17,6 +17,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { computeVerified } from "@/lib/stripe";
 import { normalizeUkPostcode } from "@/lib/uk-postcode";
+import { getAvatarUrl } from "@/lib/avatar";
 
 export const metadata: Metadata = { title: "Browse Services — HomeCreww" };
 
@@ -27,7 +28,7 @@ function parseTraderProfile(raw: string | null | undefined) {
     specialization: [] as string[],
     years: null as number | null,
   };
-  if (!raw || !raw.startsWith("{")) return empty;
+  if (!raw || !raw.startsWith("{")) return { ...empty, picture: getAvatarUrl(raw) };
   try {
     const p = JSON.parse(raw) as {
       picture?: unknown;
@@ -35,8 +36,7 @@ function parseTraderProfile(raw: string | null | undefined) {
       yearsExperience?: unknown;
     };
     return {
-      picture:
-        typeof p.picture === "string" && p.picture.startsWith("http") ? p.picture : null,
+      picture: getAvatarUrl(raw),
       specialization: Array.isArray(p.specialization)
         ? p.specialization.filter((s): s is string => typeof s === "string")
         : [],

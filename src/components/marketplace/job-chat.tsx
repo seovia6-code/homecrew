@@ -24,6 +24,8 @@ type Props = {
   defaultOpen?: boolean;
   /** Smaller button for list rows. */
   compact?: boolean;
+  /** Always-open, taller thread for the Messages page. */
+  embedded?: boolean;
 };
 
 function merge(current: Msg[], incoming: Msg[]): Msg[] {
@@ -52,8 +54,9 @@ export function JobChat({
   label = "Message",
   defaultOpen = false,
   compact = false,
+  embedded = false,
 }: Props) {
-  const [open, setOpen] = useState(defaultOpen);
+  const [open, setOpen] = useState(defaultOpen || embedded);
   const [messages, setMessages] = useState<Msg[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [text, setText] = useState("");
@@ -92,8 +95,10 @@ export function JobChat({
   }, [messages, open]);
 
   useEffect(() => {
-    if (defaultOpen) rootRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-  }, [defaultOpen]);
+    if (defaultOpen && !embedded) {
+      rootRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [defaultOpen, embedded]);
 
   async function send(e: React.FormEvent) {
     e.preventDefault();
@@ -158,7 +163,12 @@ export function JobChat({
       )}
 
       {open && (
-        <div className="mt-3 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div
+          className={cn(
+            "overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm",
+            !embedded && "mt-3"
+          )}
+        >
           <div className="flex items-center justify-between gap-3 border-b border-slate-100 bg-slate-50 px-4 py-2.5">
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-slate-900">{otherPartyName}</p>
@@ -166,17 +176,25 @@ export function JobChat({
                 Keep chat on HomeCreww · no mobile or email sharing
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              className="rounded-lg p-1.5 text-slate-400 hover:bg-white hover:text-slate-700"
-              aria-label="Close chat"
-            >
-              <X className="h-4 w-4" />
-            </button>
+            {!embedded && (
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-white hover:text-slate-700"
+                aria-label="Close chat"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
           </div>
 
-          <div ref={listRef} className="max-h-72 min-h-32 space-y-2 overflow-y-auto px-4 py-3">
+          <div
+            ref={listRef}
+            className={cn(
+              "space-y-2 overflow-y-auto px-4 py-3",
+              embedded ? "h-[60vh] min-h-64" : "max-h-72 min-h-32"
+            )}
+          >
             {!loaded ? (
               <div className="flex h-24 items-center justify-center text-slate-300">
                 <Loader2 className="h-5 w-5 animate-spin" />

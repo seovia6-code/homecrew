@@ -4,6 +4,8 @@ import Link from "next/link";
 import { MessageCircle, ArrowLeft } from "lucide-react";
 import { ChatThread } from "@/components/messages/chat-thread";
 import { redirect, notFound } from "next/navigation";
+import { getAvatarUrl } from "@/lib/avatar";
+import { PersonAvatar } from "@/components/ui/person-avatar";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "Chat — HomeCreww" };
@@ -23,7 +25,7 @@ export default async function ContractorChatPage({
     where: { id, service: { contractorId: session.user.id } },
     include: {
       service: { select: { title: true } },
-      client: { select: { name: true } },
+      client: { select: { name: true, avatar: true } },
       messages: {
         orderBy: { createdAt: "asc" },
         include: { sender: { select: { id: true, name: true, role: true } } },
@@ -58,8 +60,17 @@ export default async function ContractorChatPage({
         <Link href="/construction/messages" className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-800">
           <ArrowLeft className="h-4 w-4" /> Messages
         </Link>
-        <h1 className="mt-1 text-xl font-bold text-gray-900">{req.service.title}</h1>
-        <p className="text-sm text-gray-500">Chat with {clientName}</p>
+        <div className="mt-2 flex items-center gap-3">
+          <PersonAvatar
+            name={clientName}
+            photoUrl={getAvatarUrl(req.client.avatar)}
+            fallbackClassName="bg-violet-100 text-violet-700"
+          />
+          <div>
+            <h1 className="text-xl font-bold text-gray-900">{req.service.title}</h1>
+            <p className="text-sm text-gray-500">Chat with {clientName}</p>
+          </div>
+        </div>
       </div>
 
       <ChatThread

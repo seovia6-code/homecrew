@@ -120,8 +120,8 @@ export async function sendJobMessageAction(jobId: string, traderId: string, body
   const recipient = result.isClient ? result.trader : result.job.client;
   const senderName = created.sender.name.split(" — ")[0];
   const link = result.isClient
-    ? `/construction/invitations/${result.invitation.id}`
-    : `/customer/jobs/${jobId}?chat=${traderId}`;
+    ? `/construction/messages/job/${jobId}`
+    : `/customer/messages/job/${jobId}/${traderId}`;
 
   void sendTemplateEmail("new_message", recipient.email, {
     recipientName: recipient.name.split(" — ")[0],
