@@ -98,21 +98,23 @@ export async function markMarketplacePaymentSucceeded(opts: {
     0,
     Math.round((payment.customerTotal - (payment.protectionFee || 0)) * 100) / 100
   );
-  const nextPaid = Math.round(((payment.job.amountPaid ?? 0) + jobCredit) * 100) / 100;
+  let nextPaid = Math.round(((payment.job.amountPaid ?? 0) + jobCredit) * 100) / 100;
 
-  await prisma.$transaction(async (tx) => {
-    await tx.marketplacePayment.update({
-      where: { id: payment.id },
+  // The webhook and the checkout return page can both land here at once.
+  const claimed = await prisma.$transaction(async (tx) => {
+    const claim = await tx.marketplacePayment.updateMany({
+      where: { id: payment.id, status: { not: MarketplacePaymentStatus.SUCCEEDED } },
       data: {
         status: MarketplacePaymentStatus.SUCCEEDED,
         takesCommission,
       },
     });
+    if (claim.count === 0) return false;
 
     const jobUpdate: {
-      amountPaid: number;
+      amountPaid: { increment: number };
       status?: typeof MarketplaceJobStatus.FUNDED;
-    } = { amountPaid: nextPaid };
+    } = { amountPaid: { increment: jobCredit } };
 
     if (
       payment.job.status === MarketplaceJobStatus.AWAITING_PAYMENT ||
@@ -123,10 +125,12 @@ export async function markMarketplacePaymentSucceeded(opts: {
       jobUpdate.status = MarketplaceJobStatus.FUNDED;
     }
 
-    await tx.marketplaceJob.update({
+    const updatedJob = await tx.marketplaceJob.update({
       where: { id: payment.jobId },
       data: jobUpdate,
+      select: { amountPaid: true },
     });
+    nextPaid = Math.round((updatedJob.amountPaid ?? 0) * 100) / 100;
 
     if (autoSplit && traderNet != null && traderNet > 0) {
       const existingPayout = await tx.payout.findFirst({
@@ -165,7 +169,12 @@ export async function markMarketplacePaymentSucceeded(opts: {
         },
       },
     });
+    return true;
   });
+
+  if (!claimed) {
+    return { ok: true as const, duplicate: true, jobId: payment.jobId };
+  }
 
   if (autoSplit && takesCommission && feeLedgerId) {
     await markCommissionPaid({

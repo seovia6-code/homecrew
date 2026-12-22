@@ -2,6 +2,7 @@ import { v2 as cloudinary } from "cloudinary";
 import { writeFile, mkdir } from "fs/promises";
 import path from "path";
 import { randomUUID } from "crypto";
+import prisma from "@/lib/prisma";
 
 const MAX_BYTES = 5 * 1024 * 1024; // 5 MB
 const ALLOWED_MIME = new Set([
@@ -130,15 +131,30 @@ export async function uploadProfilePhoto(
     return { success: false, message: "Only JPG, PNG or WebP photos are allowed." };
   }
 
-  // Railway's disk is wiped on every deploy, so local files would vanish.
-  if (!hasCloudinary()) {
-    return { success: false, message: "Photo upload is not configured. Please contact support." };
-  }
-
   try {
+    if (hasCloudinary()) {
+      return {
+        success: true,
+        file: await uploadToCloudinary(file, `buildpro/avatars/${userId}`),
+      };
+    }
+
+    // Railway's disk is wiped on every deploy, so without Cloudinary the bytes live in Postgres.
+    const data = Buffer.from(await file.arrayBuffer());
+    const saved = await prisma.profilePhoto.upsert({
+      where: { userId },
+      create: { userId, data, mime: file.type },
+      update: { data, mime: file.type },
+      select: { updatedAt: true },
+    });
     return {
       success: true,
-      file: await uploadToCloudinary(file, `buildpro/avatars/${userId}`),
+      file: {
+        url: `/api/profile-photo/${userId}?v=${saved.updatedAt.getTime()}`,
+        name: file.name,
+        mime: file.type,
+        size: file.size,
+      },
     };
   } catch (err) {
     console.error("[UPLOAD_PROFILE_PHOTO]", err);

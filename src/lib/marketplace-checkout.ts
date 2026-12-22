@@ -344,6 +344,35 @@ export async function createHomeownerCheckoutSession(
   };
 }
 
+/**
+ * Called when Stripe redirects the homeowner back with `session_id`, so the job
+ * is marked paid even if the webhook is late or never arrives.
+ */
+export async function syncCheckoutSessionForClient(sessionId: string, clientUserId: string) {
+  if (!sessionId.startsWith("cs_") || !isStripeConfigured()) return null;
+  try {
+    const session = await getStripe().checkout.sessions.retrieve(sessionId);
+    if (
+      session.metadata?.buildproKind !== "homeowner_checkout" ||
+      session.payment_status !== "paid"
+    ) {
+      return null;
+    }
+    const jobId = session.metadata.buildproJobId;
+    const job = jobId
+      ? await prisma.marketplaceJob.findUnique({
+          where: { id: jobId },
+          select: { clientId: true },
+        })
+      : null;
+    if (!job || job.clientId !== clientUserId) return null;
+    return await fulfillCheckoutSession(session);
+  } catch (err) {
+    console.error("[CHECKOUT_SYNC]", sessionId, err);
+    return null;
+  }
+}
+
 /** Fulfill from checkout.session.completed webhook. */
 export async function fulfillCheckoutSession(session: {
   id: string;

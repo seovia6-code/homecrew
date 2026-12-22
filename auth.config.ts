@@ -15,6 +15,10 @@ const PUBLIC_ROUTES = [
   "/post-job",
   "/about",
   "/privacy",
+  // Called by Stripe's servers (no session); the handler verifies the signature.
+  "/api/stripe/webhook",
+  "/api/payments/webhook",
+  "/api/profile-photo",
 ];
 
 // Routes that only non-logged-in users should see (login/register pages)

@@ -8,6 +8,7 @@ import { HomeownerCheckoutButton } from "@/components/marketplace/homeowner-chec
 import { BilingualAlert } from "@/components/ui/bilingual-alert";
 import { formatMoney } from "@/lib/money";
 import { calcProtectionFee, getPricingConfig } from "@/lib/pricing";
+import { syncCheckoutSessionForClient } from "@/lib/marketplace-checkout";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "Pay for job — HomeCreww" };
@@ -17,11 +18,15 @@ export default async function JobPayPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ paid?: string; cancelled?: string }>;
+  searchParams: Promise<{ paid?: string; cancelled?: string; session_id?: string }>;
 }) {
   const session = await requireAuth([UserRole.CLIENT]);
   const { id } = await params;
   const sp = await searchParams;
+
+  if (sp.session_id) {
+    await syncCheckoutSessionForClient(sp.session_id, session.user.id);
+  }
 
   const job = await prisma.marketplaceJob.findUnique({
     where: { id },

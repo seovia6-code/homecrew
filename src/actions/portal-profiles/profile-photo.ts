@@ -54,6 +54,7 @@ export async function removeMyProfilePhotoAction() {
     where: { id: session.user.id },
     data: { avatar: setAvatarUrl(user.avatar, null) },
   });
+  await prisma.profilePhoto.deleteMany({ where: { userId: session.user.id } });
 
   revalidatePortal(user.role);
   return { success: true as const };
