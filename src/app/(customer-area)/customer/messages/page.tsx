@@ -11,11 +11,23 @@ import type { Metadata } from "next";
 export const metadata: Metadata = { title: "Messages — HomeCreww" };
 
 const CHAT_OK = ["PENDING", "ACCEPTED", "IN_PROGRESS", "COMPLETED"] as const;
+const ACCEPTED_JOB_STATUSES = new Set([
+  "AWARDED",
+  "AWAITING_PAYMENT",
+  "FUNDED",
+  "IN_PROGRESS",
+  "COMPLETED",
+  "PAID_OUT",
+  "DISPUTED",
+  "RESOLVED",
+]);
+
+type Kind = "Accepted job" | "Service request" | "Job enquiry";
 
 type Row = {
   key: string;
   href: string;
-  kind: "Service request" | "Job enquiry";
+  kind: Kind;
   name: string;
   photo: string | null;
   subtitle: string;
@@ -23,6 +35,12 @@ type Row = {
   lastBody: string | null;
   lastAt: Date;
   count: number;
+};
+
+const KIND_BADGE: Record<Kind, string> = {
+  "Accepted job": "bg-emerald-50 text-emerald-700",
+  "Service request": "bg-violet-50 text-violet-700",
+  "Job enquiry": "bg-sky-50 text-sky-700",
 };
 
 export default async function CustomerMessagesPage() {
@@ -41,6 +59,7 @@ export default async function CustomerMessagesPage() {
               contractor: { select: { name: true, avatar: true } },
             },
           },
+          marketplaceJob: { select: { status: true, updatedAt: true } },
           messages: {
             orderBy: { createdAt: "desc" },
             take: 1,
@@ -54,22 +73,33 @@ export default async function CustomerMessagesPage() {
   ]);
 
   const rows: Row[] = [
-    ...requests.map((t) => ({
-      key: `sr-${t.id}`,
-      href: `/customer/messages/${t.id}`,
-      kind: "Service request" as const,
-      name: t.service.contractor.name.split(" — ")[0],
-      photo: getAvatarUrl(t.service.contractor.avatar),
-      subtitle: t.service.title,
-      status: t.status,
-      lastBody: t.messages[0]?.body ?? null,
-      lastAt: t.messages[0]?.createdAt ?? t.updatedAt,
-      count: t._count.messages,
-    })),
+    ...requests.map((t) => {
+      const mjStatus = t.marketplaceJob?.status;
+      const isAccepted =
+        t.status !== "PENDING" || (mjStatus != null && ACCEPTED_JOB_STATUSES.has(mjStatus));
+      const displayStatus =
+        mjStatus && mjStatus !== "OPEN" ? mjStatus : t.status;
+      const latestMeta =
+        t.marketplaceJob && t.marketplaceJob.updatedAt > t.updatedAt
+          ? t.marketplaceJob.updatedAt
+          : t.updatedAt;
+      return {
+        key: `sr-${t.id}`,
+        href: `/customer/messages/${t.id}`,
+        kind: (isAccepted ? "Accepted job" : "Service request") as Kind,
+        name: t.service.contractor.name.split(" — ")[0],
+        photo: getAvatarUrl(t.service.contractor.avatar),
+        subtitle: t.service.title,
+        status: displayStatus,
+        lastBody: t.messages[0]?.body ?? null,
+        lastAt: t.messages[0]?.createdAt ?? latestMeta,
+        count: t._count.messages,
+      };
+    }),
     ...jobThreads.map((t) => ({
       key: `job-${t.jobId}-${t.traderId}`,
       href: `/customer/messages/job/${t.jobId}/${t.traderId}`,
-      kind: "Job enquiry" as const,
+      kind: (t.accepted ? "Accepted job" : "Job enquiry") as Kind,
       name: t.otherName,
       photo: t.otherPhoto,
       subtitle: t.jobTitle,
@@ -85,7 +115,7 @@ export default async function CustomerMessagesPage() {
       <div>
         <h1 className="text-2xl font-bold text-gray-900">Messages</h1>
         <p className="mt-1 text-sm text-gray-500">
-          All your chats with traders — service requests and job enquiries
+          All your chats with traders — accepted jobs, service requests, and job enquiries
         </p>
       </div>
 
@@ -94,14 +124,22 @@ export default async function CustomerMessagesPage() {
           <MessageCircle className="mx-auto mb-4 h-12 w-12 text-gray-200" />
           <h2 className="text-lg font-semibold text-gray-700">No conversations yet</h2>
           <p className="mt-1 text-sm text-gray-400">
-            Chats with traders about your requests and posted jobs will appear here.
+            Chats with traders about your accepted jobs, requests, and posted jobs will appear here.
           </p>
-          <Link
-            href="/customer/requests"
-            className="mt-5 inline-flex rounded-xl bg-orange-500 px-5 py-2.5 text-sm font-semibold text-white hover:bg-orange-600"
-          >
-            View My Requests
-          </Link>
+          <div className="mt-5 flex flex-wrap justify-center gap-2">
+            <Link
+              href="/customer/jobs"
+              className="inline-flex rounded-xl bg-orange-500 px-5 py-2.5 text-sm font-semibold text-white hover:bg-orange-600"
+            >
+              View My Jobs
+            </Link>
+            <Link
+              href="/customer/requests"
+              className="inline-flex rounded-xl border border-gray-200 bg-white px-5 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+            >
+              View My Requests
+            </Link>
+          </div>
         </div>
       ) : (
         <div className="space-y-2">
@@ -123,9 +161,7 @@ export default async function CustomerMessagesPage() {
                   <span
                     className={cn(
                       "mr-1.5 rounded px-1.5 py-0.5 text-[10px] font-bold",
-                      t.kind === "Job enquiry"
-                        ? "bg-sky-50 text-sky-700"
-                        : "bg-violet-50 text-violet-700"
+                      KIND_BADGE[t.kind]
                     )}
                   >
                     {t.kind}

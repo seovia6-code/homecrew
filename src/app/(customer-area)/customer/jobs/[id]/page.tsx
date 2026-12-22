@@ -3,7 +3,7 @@ import { UserRole, InvitationStatus, QuoteStatus } from "@/generated/prisma";
 import prisma from "@/lib/prisma";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, MapPin, Users, FileText } from "lucide-react";
+import { ArrowLeft, MapPin, Users, FileText, MessageCircle } from "lucide-react";
 import { JobStatusTimeline } from "@/components/marketplace/job-status-timeline";
 import { BilingualAlert } from "@/components/ui/bilingual-alert";
 import { JobReviewForm } from "@/components/marketplace/job-review-form";
@@ -115,7 +115,7 @@ export default async function CustomerJobDetailPage({
         </Link>
         <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
           <div>
-            <FlowBadge flow="marketplace" className="mb-2" />
+            <FlowBadge flow={job.serviceRequest ? "chat" : "marketplace"} className="mb-2" />
             <h1 className="text-2xl font-bold text-slate-900">{job.title}</h1>
             <p className="mt-1 text-sm text-slate-500">
               {job.category}
@@ -338,7 +338,18 @@ export default async function CustomerJobDetailPage({
                       {q.scope ? ` · ${q.scope.slice(0, 80)}` : ""}
                     </p>
                     {q.status === "SUBMITTED" || q.status === "ACCEPTED" ? (
-                      <div className="mt-2">
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        <Link
+                          href={
+                            job.serviceRequest
+                              ? `/customer/messages/${job.serviceRequest.id}`
+                              : `/customer/messages/job/${job.id}/${q.traderId}`
+                          }
+                          className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-orange-200 bg-orange-50 px-2.5 text-xs font-bold text-orange-700 hover:bg-orange-100"
+                        >
+                          <MessageCircle className="h-3.5 w-3.5" />
+                          Message trader
+                        </Link>
                         <WhatsAppTraderLink
                           phone={q.trader.phone}
                           jobTitle={job.title}

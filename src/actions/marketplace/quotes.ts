@@ -9,6 +9,7 @@ import {
   QuoteStatus,
   FeeLedgerStatus,
   ProtectionStatus,
+  ServiceRequestStatus,
 } from "@/generated/prisma";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -371,6 +372,14 @@ export async function acceptQuoteAction(formData: FormData) {
         data: { status: InvitationStatus.EXPIRED },
       });
 
+      await tx.serviceRequest.updateMany({
+        where: {
+          marketplaceJobId: quote.jobId,
+          status: ServiceRequestStatus.PENDING,
+        },
+        data: { status: ServiceRequestStatus.ACCEPTED },
+      });
+
       await tx.auditLog.create({
         data: {
           entity: "quote",
@@ -446,8 +455,12 @@ export async function acceptQuoteAction(formData: FormData) {
 
     revalidatePath(`/customer/jobs/${result.jobId}`);
     revalidatePath("/customer/jobs");
+    revalidatePath("/customer/messages");
+    revalidatePath("/customer/requests");
     revalidatePath("/construction/invitations");
     revalidatePath("/construction/jobs");
+    revalidatePath("/construction/messages");
+    revalidatePath("/construction/requests");
     revalidatePath("/construction/billing");
 
     return {

@@ -8,6 +8,7 @@ import {
   MarketplacePaymentStatus,
   ProtectionStatus,
   QuoteStatus,
+  ServiceRequestStatus,
 } from "@/generated/prisma";
 import { revalidatePath } from "next/cache";
 import { notifyUserWithEmail } from "@/lib/marketplace-notify";
@@ -65,6 +66,14 @@ export async function startJobAction(jobId: string) {
       status: MarketplaceJobStatus.IN_PROGRESS,
       startDate: job.startDate ?? new Date(),
     },
+  });
+
+  await prisma.serviceRequest.updateMany({
+    where: {
+      marketplaceJobId: jobId,
+      status: { in: [ServiceRequestStatus.PENDING, ServiceRequestStatus.ACCEPTED] },
+    },
+    data: { status: ServiceRequestStatus.IN_PROGRESS },
   });
 
   await prisma.auditLog.create({
@@ -154,6 +163,20 @@ export async function completeJobAction(jobId: string) {
       status: MarketplaceJobStatus.COMPLETED,
       completedAt: new Date(),
     },
+  });
+
+  await prisma.serviceRequest.updateMany({
+    where: {
+      marketplaceJobId: jobId,
+      status: {
+        in: [
+          ServiceRequestStatus.PENDING,
+          ServiceRequestStatus.ACCEPTED,
+          ServiceRequestStatus.IN_PROGRESS,
+        ],
+      },
+    },
+    data: { status: ServiceRequestStatus.COMPLETED },
   });
 
   await prisma.auditLog.create({

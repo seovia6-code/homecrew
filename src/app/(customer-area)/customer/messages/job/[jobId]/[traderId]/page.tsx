@@ -1,5 +1,6 @@
 import { auth } from "@/auth";
 import prisma from "@/lib/prisma";
+import { QuoteStatus } from "@/generated/prisma";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { redirect, notFound } from "next/navigation";
@@ -19,16 +20,35 @@ export default async function CustomerJobChatPage({
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
 
-  const invitation = await prisma.jobInvitation.findFirst({
-    where: { jobId, traderId, job: { clientId: session.user.id } },
-    select: {
-      job: { select: { id: true, title: true } },
-      trader: { select: { name: true, avatar: true } },
-    },
-  });
-  if (!invitation) notFound();
+  const [invitation, quote] = await Promise.all([
+    prisma.jobInvitation.findFirst({
+      where: { jobId, traderId, job: { clientId: session.user.id } },
+      select: {
+        job: { select: { id: true, title: true } },
+        trader: { select: { name: true, avatar: true } },
+      },
+    }),
+    prisma.quote.findFirst({
+      where: {
+        jobId,
+        traderId,
+        job: { clientId: session.user.id },
+        status: {
+          in: [QuoteStatus.ACCEPTED, QuoteStatus.SUBMITTED, QuoteStatus.CHANGES_REQUESTED],
+        },
+      },
+      orderBy: { updatedAt: "desc" },
+      select: {
+        job: { select: { id: true, title: true } },
+        trader: { select: { name: true, avatar: true } },
+      },
+    }),
+  ]);
 
-  const traderName = invitation.trader.name.split(" — ")[0];
+  const ref = quote ?? invitation;
+  if (!ref) notFound();
+
+  const traderName = ref.trader.name.split(" — ")[0];
 
   return (
     <div className="space-y-4 p-4 lg:p-6">
@@ -40,13 +60,13 @@ export default async function CustomerJobChatPage({
           <ArrowLeft className="h-4 w-4" /> Messages
         </Link>
         <div className="mt-2 flex items-center gap-3">
-          <PersonAvatar name={traderName} photoUrl={getAvatarUrl(invitation.trader.avatar)} />
+          <PersonAvatar name={traderName} photoUrl={getAvatarUrl(ref.trader.avatar)} />
           <div className="min-w-0">
-            <h1 className="truncate text-xl font-bold text-gray-900">{invitation.job.title}</h1>
+            <h1 className="truncate text-xl font-bold text-gray-900">{ref.job.title}</h1>
             <p className="text-sm text-gray-500">
               Chat with {traderName} ·{" "}
               <Link
-                href={`/customer/jobs/${invitation.job.id}`}
+                href={`/customer/jobs/${ref.job.id}`}
                 className="font-semibold text-orange-600 hover:underline"
               >
                 View job

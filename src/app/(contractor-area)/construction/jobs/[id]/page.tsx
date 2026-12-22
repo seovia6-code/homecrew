@@ -3,10 +3,12 @@ import { UserRole, QuoteStatus } from "@/generated/prisma";
 import prisma from "@/lib/prisma";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, MapPin, BadgeCheck, FileText } from "lucide-react";
+import { ArrowLeft, MapPin, BadgeCheck, FileText, MessageCircle } from "lucide-react";
 import { TraderJobActions } from "@/components/marketplace/job-lifecycle-actions";
 import { JobStatusTimeline } from "@/components/marketplace/job-status-timeline";
 import { FlowBadge } from "@/components/marketplace/flow-badge";
+import { PersonAvatar } from "@/components/ui/person-avatar";
+import { getAvatarUrl } from "@/lib/avatar";
 import { processAutoConfirms } from "@/lib/marketplace-payouts";
 import type { Metadata } from "next";
 
@@ -28,18 +30,33 @@ export default async function ContractorJobDetailPage({
       status: QuoteStatus.ACCEPTED,
     },
     include: {
-      job: true,
+      job: {
+        include: {
+          client: { select: { name: true, avatar: true } },
+          serviceRequest: { select: { id: true } },
+        },
+      },
       feeLedger: true,
     },
   });
 
   if (!quote) notFound();
 
-  const payout = await prisma.payout.findFirst({
-    where: { jobId: id, traderId: session.user.id },
-  });
+  const [payout, jobMsgCount] = await Promise.all([
+    prisma.payout.findFirst({
+      where: { jobId: id, traderId: session.user.id },
+    }),
+    prisma.jobMessage.count({
+      where: { jobId: id, traderId: session.user.id },
+    }),
+  ]);
 
   const job = quote.job;
+  const clientName = job.client.name.split(" — ")[0];
+  const messageHref =
+    job.serviceRequest && jobMsgCount === 0
+      ? `/construction/messages/${job.serviceRequest.id}`
+      : `/construction/messages/job/${job.id}`;
   const waitingForClientPay = job.status === "AWARDED" && !job.payOnComplete;
   const readyPayOnComplete = job.status === "AWARDED" && job.payOnComplete;
 
@@ -58,9 +75,18 @@ export default async function ContractorJobDetailPage({
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <FlowBadge flow="marketplace" className="mb-2" />
+            <FlowBadge flow={job.serviceRequest ? "chat" : "marketplace"} className="mb-2" />
             <h1 className="text-xl font-bold text-slate-900">{job.title}</h1>
             <p className="mt-1 text-sm text-slate-500">{job.category}</p>
+            <div className="mt-2 flex items-center gap-2">
+              <PersonAvatar
+                name={clientName}
+                photoUrl={getAvatarUrl(job.client.avatar)}
+                fallbackClassName="bg-violet-100 text-violet-700"
+                className="h-7 w-7 text-xs"
+              />
+              <span className="text-xs font-medium text-slate-600">{clientName}</span>
+            </div>
           </div>
           <div className="flex flex-col items-end gap-1">
             <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-600">
@@ -162,6 +188,13 @@ export default async function ContractorJobDetailPage({
             payOnComplete={job.payOnComplete}
             remaining={Math.round(Math.max(0, quote.amount - (job.amountPaid ?? 0)) * 100) / 100}
           />
+          <Link
+            href={messageHref}
+            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-orange-200 bg-orange-50 px-4 text-sm font-bold text-orange-700 hover:bg-orange-100"
+          >
+            <MessageCircle className="h-4 w-4" />
+            Message customer
+          </Link>
           <Link
             href="/construction/billing"
             className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50"

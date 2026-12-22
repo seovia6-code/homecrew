@@ -32,6 +32,7 @@ export default async function CustomerJobsPage() {
     },
     orderBy: { createdAt: "desc" },
     include: {
+      serviceRequest: { select: { id: true } },
       _count: { select: { invitations: true, quotes: true } },
     },
   });
@@ -78,6 +79,7 @@ export default async function CustomerJobsPage() {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
+                    <FlowBadge flow={job.serviceRequest ? "chat" : "marketplace"} />
                     <h2 className="font-bold text-slate-900">{job.title}</h2>
                     <span
                       className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${STATUS_STYLES[job.status] ?? "bg-slate-100 text-slate-600"}`}

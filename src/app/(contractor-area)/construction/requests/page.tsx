@@ -119,7 +119,8 @@ export default async function ContractorRequestsPage() {
                   {req.marketplaceJob ? (
                     <Link
                       href={
-                        req.marketplaceJob.status === "OPEN"
+                        req.marketplaceJob.status === "OPEN" ||
+                        req.marketplaceJob.status === "QUOTES_RECEIVED"
                           ? "/construction/invitations"
                           : `/construction/jobs/${req.marketplaceJob.id}`
                       }
@@ -127,7 +128,9 @@ export default async function ContractorRequestsPage() {
                     >
                       {req.marketplaceJob.status === "OPEN"
                         ? "Submit Quote →"
-                        : "Manage Job →"}
+                        : req.marketplaceJob.status === "QUOTES_RECEIVED"
+                          ? "View Quote →"
+                          : "Manage Job →"}
                     </Link>
                   ) : (
                     <>
