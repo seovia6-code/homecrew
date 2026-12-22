@@ -12,6 +12,7 @@ import { toStripeAmount } from "@/lib/marketplace-payments";
 import { STRIPE_CURRENCY } from "@/lib/money";
 import { getPricingConfig } from "@/lib/pricing";
 import { createNotification } from "@/lib/notifications";
+import { getJobBalance, isFullyPaid } from "@/lib/job-balance";
 
 export type ReleaseResult =
   | { ok: true; payoutId: string; netAmount: number; transferId: string | null; simulated: boolean }
@@ -246,6 +247,8 @@ export async function processAutoConfirms(limit = 20) {
   const releaseUnprotectedAtStart = await unprotectedReleasesAtStart();
 
   for (const job of jobs) {
+    if (!isFullyPaid(await getJobBalance(job.id))) continue;
+
     await prisma.marketplaceJob.update({
       where: { id: job.id },
       data: { confirmedAt: new Date() },

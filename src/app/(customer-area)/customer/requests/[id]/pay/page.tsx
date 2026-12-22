@@ -86,6 +86,7 @@ export default async function ServiceRequestPayPage({
     MarketplaceJobStatus.AWARDED,
     MarketplaceJobStatus.FUNDED,
     MarketplaceJobStatus.IN_PROGRESS,
+    MarketplaceJobStatus.COMPLETED,
   ].includes(job.status as never);
 
   if (!canPay) {

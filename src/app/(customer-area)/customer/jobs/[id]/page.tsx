@@ -457,7 +457,16 @@ export default async function CustomerJobDetailPage({
         )}
       </div>
 
-      <CustomerJobActions jobId={job.id} status={job.status} />
+      <CustomerJobActions
+        jobId={job.id}
+        status={job.status}
+        remaining={acceptedQuote ? remaining : 0}
+        payHref={
+          job.serviceRequest
+            ? `/customer/requests/${job.serviceRequest.id}/pay`
+            : `/customer/jobs/${job.id}/pay`
+        }
+      />
 
       {job.status === "DISPUTED" && (
         <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-4 text-sm text-amber-950">

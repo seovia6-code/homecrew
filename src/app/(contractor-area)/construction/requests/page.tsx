@@ -6,6 +6,7 @@ import { AcceptRequestForm } from "@/components/contractor/accept-request-form";
 import { ClipboardList, CheckCircle2, XCircle, PlayCircle, MessageCircle } from "lucide-react";
 import { ServiceRequestStatus } from "@/generated/prisma";
 import { cn } from "@/lib/utils";
+import { formatMoney } from "@/lib/money";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "Service Requests — HomeCreww" };
@@ -26,6 +27,14 @@ const STATUS_LABELS: Record<string, string> = {
   REJECTED: "Rejected",
 };
 
+function owedOn(
+  job: { amountPaid: number; quotes: { amount: number }[] } | null
+): number {
+  if (!job) return 0;
+  const total = job.quotes[0]?.amount ?? 0;
+  return Math.round(Math.max(0, total - job.amountPaid) * 100) / 100;
+}
+
 export default async function ContractorRequestsPage() {
   const session = await auth();
 
@@ -36,7 +45,14 @@ export default async function ContractorRequestsPage() {
       include: {
         service: { select: { title: true, category: true } },
         client: { select: { name: true } },
-        marketplaceJob: { select: { id: true, status: true, amountPaid: true } },
+        marketplaceJob: {
+          select: {
+            id: true,
+            status: true,
+            amountPaid: true,
+            quotes: { where: { status: "ACCEPTED" }, take: 1, select: { amount: true } },
+          },
+        },
       },
     })
     .catch(() => []);
@@ -153,7 +169,12 @@ export default async function ContractorRequestsPage() {
                           </button>
                         </form>
                       )}
-                      {req.status === "IN_PROGRESS" && (
+                      {req.status === "IN_PROGRESS" && owedOn(req.marketplaceJob) > 0.009 && (
+                        <p className="rounded-lg bg-amber-50 px-3 py-2 text-center text-xs font-medium text-amber-800">
+                          Client still owes {formatMoney(owedOn(req.marketplaceJob))} — mark complete once fully paid
+                        </p>
+                      )}
+                      {req.status === "IN_PROGRESS" && owedOn(req.marketplaceJob) <= 0.009 && (
                         <form action={updateRequestStatusAction.bind(null, req.id, ServiceRequestStatus.COMPLETED)}>
                           <button type="submit" className="flex items-center gap-1.5 bg-green-500 hover:bg-green-600 text-white text-xs font-semibold px-3 py-2 rounded-lg transition-colors w-full justify-center">
                             <CheckCircle2 className="w-3.5 h-3.5" /> Mark Complete

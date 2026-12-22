@@ -19,6 +19,8 @@ import {
   processAutoConfirms,
 } from "@/lib/marketplace-payouts";
 import { getStripe, isStripeConfigured } from "@/lib/stripe";
+import { getJobBalance, isFullyPaid } from "@/lib/job-balance";
+import { formatMoney } from "@/lib/money";
 
 async function loadJobForTrader(jobId: string, traderId: string) {
   const job = await prisma.marketplaceJob.findUnique({
@@ -136,6 +138,16 @@ export async function completeJobAction(jobId: string) {
     return { success: false as const, message: "Job cannot be completed from this status." };
   }
 
+  if (!job.payOnComplete) {
+    const balance = await getJobBalance(jobId);
+    if (!isFullyPaid(balance)) {
+      return {
+        success: false as const,
+        message: `The client still owes ${formatMoney(balance?.remaining ?? 0)}. You can mark the job complete once it is fully paid.`,
+      };
+    }
+  }
+
   await prisma.marketplaceJob.update({
     where: { id: jobId },
     data: {
@@ -210,6 +222,14 @@ export async function confirmJobAction(jobId: string) {
     job.status !== MarketplaceJobStatus.FUNDED
   ) {
     return { success: false as const, message: "Nothing to confirm yet." };
+  }
+
+  const balance = await getJobBalance(jobId);
+  if (!isFullyPaid(balance)) {
+    return {
+      success: false as const,
+      message: `Please pay the remaining ${formatMoney(balance?.remaining ?? 0)} before confirming the job is complete.`,
+    };
   }
 
   await prisma.marketplaceJob.update({

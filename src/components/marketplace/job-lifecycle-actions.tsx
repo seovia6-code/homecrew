@@ -2,7 +2,9 @@
 
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Play, CheckCircle2, ThumbsUp } from "lucide-react";
+import Link from "next/link";
+import { Loader2, Play, CheckCircle2, ThumbsUp, CreditCard } from "lucide-react";
+import { formatMoney } from "@/lib/money";
 import {
   startJobAction,
   completeJobAction,
@@ -14,10 +16,13 @@ export function TraderJobActions({
   jobId,
   status,
   payOnComplete = false,
+  remaining = 0,
 }: {
   jobId: string;
   status: string;
   payOnComplete?: boolean;
+  /** Amount the client still owes on the agreed total. */
+  remaining?: number;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -31,6 +36,7 @@ export function TraderJobActions({
   }
 
   const canStart = status === "FUNDED" || (status === "AWARDED" && payOnComplete);
+  const owes = remaining > 0.009 && !payOnComplete;
 
   return (
     <div className="flex flex-wrap gap-2">
@@ -50,7 +56,13 @@ export function TraderJobActions({
           Waiting for the client to pay — then you can start work.
         </p>
       )}
-      {(status === "IN_PROGRESS" || status === "FUNDED") && (
+      {(status === "IN_PROGRESS" || status === "FUNDED") && owes && (
+        <p className="text-sm text-amber-700">
+          Client still owes {formatMoney(remaining)} — you can mark complete once it is fully
+          paid.
+        </p>
+      )}
+      {(status === "IN_PROGRESS" || status === "FUNDED") && !owes && (
         <button
           type="button"
           disabled={pending}
@@ -72,9 +84,13 @@ export function TraderJobActions({
 export function CustomerJobActions({
   jobId,
   status,
+  remaining = 0,
+  payHref,
 }: {
   jobId: string;
   status: string;
+  remaining?: number;
+  payHref?: string;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -89,7 +105,16 @@ export function CustomerJobActions({
 
   return (
     <div className="flex flex-wrap gap-2">
-      {(status === "COMPLETED" || status === "IN_PROGRESS") && (
+      {(status === "COMPLETED" || status === "IN_PROGRESS") && remaining > 0.009 && (
+        <Link
+          href={payHref ?? `/customer/jobs/${jobId}/pay`}
+          className="inline-flex h-10 items-center gap-2 rounded-xl bg-orange-500 px-4 text-sm font-bold text-white hover:bg-orange-600"
+        >
+          <CreditCard className="h-4 w-4" />
+          Pay remaining {formatMoney(remaining)} to complete
+        </Link>
+      )}
+      {(status === "COMPLETED" || status === "IN_PROGRESS") && remaining <= 0.009 && (
         <button
           type="button"
           disabled={pending}

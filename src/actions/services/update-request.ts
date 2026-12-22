@@ -9,6 +9,7 @@ import { getAppUrl } from "@/lib/app-url";
 import { createNotification, notifyAdmins } from "@/lib/notifications";
 import { createDealFromAcceptedServiceRequest } from "@/lib/service-request-deal";
 import { formatMoney } from "@/lib/money";
+import { getJobBalance, isFullyPaid } from "@/lib/job-balance";
 
 const STATUS_TEMPLATE: Partial<Record<ServiceRequestStatus, string>> = {
   ACCEPTED: "service_request_accepted",
@@ -101,6 +102,15 @@ export async function updateRequestStatusAction(
 
   let dealJobId: string | null = existing.marketplaceJobId;
   let agreedLabel = "";
+
+  if (status === ServiceRequestStatus.COMPLETED && existing.marketplaceJobId) {
+    const balance = await getJobBalance(existing.marketplaceJobId);
+    if (!isFullyPaid(balance)) {
+      throw new Error(
+        `The client still owes ${formatMoney(balance?.remaining ?? 0)}. Mark complete once it is fully paid.`
+      );
+    }
+  }
 
   if (status === ServiceRequestStatus.IN_PROGRESS && existing.marketplaceJobId) {
     const deal = await prisma.marketplaceJob.findUnique({

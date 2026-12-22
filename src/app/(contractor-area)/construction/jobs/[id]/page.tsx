@@ -160,6 +160,7 @@ export default async function ContractorJobDetailPage({
             jobId={job.id}
             status={job.status}
             payOnComplete={job.payOnComplete}
+            remaining={Math.round(Math.max(0, quote.amount - (job.amountPaid ?? 0)) * 100) / 100}
           />
           <Link
             href="/construction/billing"

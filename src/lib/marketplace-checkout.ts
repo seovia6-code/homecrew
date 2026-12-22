@@ -99,6 +99,7 @@ export async function createHomeownerCheckoutSession(
     MarketplaceJobStatus.AWARDED,
     MarketplaceJobStatus.FUNDED,
     MarketplaceJobStatus.IN_PROGRESS,
+    MarketplaceJobStatus.COMPLETED,
   ];
   if (!allowed.includes(job.status as (typeof allowed)[number])) {
     throw new Error("This job is not ready for checkout.");
