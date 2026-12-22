@@ -78,14 +78,17 @@ export function NotificationsList({ items }: { items: Notif[] }) {
           <p className="mt-1 text-sm text-gray-500">Updates about jobs and messages will show here.</p>
         </div>
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-1 xl:grid-cols-2">
+        <ul className="space-y-2">
           {items.map((n) => {
             const body = (
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
+              <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:gap-4">
+                <div className="flex shrink-0 items-center gap-2 sm:w-64">
+                  {!n.isRead && (
+                    <span className="h-2 w-2 shrink-0 rounded-full bg-orange-500" />
+                  )}
                   <p
                     className={cn(
-                      "text-sm text-gray-900",
+                      "truncate text-sm text-gray-900",
                       !n.isRead ? "font-bold" : "font-semibold"
                     )}
                   >
@@ -93,18 +96,15 @@ export function NotificationsList({ items }: { items: Notif[] }) {
                   </p>
                   <span
                     className={cn(
-                      "rounded-full px-2 py-0.5 text-[10px] font-semibold",
+                      "shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold",
                       TYPE_STYLES[n.type] ?? TYPE_STYLES.INFO
                     )}
                   >
                     {n.type}
                   </span>
-                  {!n.isRead && (
-                    <span className="h-2 w-2 rounded-full bg-orange-500" />
-                  )}
                 </div>
-                <p className="mt-1 text-sm text-gray-600">{n.message}</p>
-                <p className="mt-1.5 text-xs text-gray-400">
+                <p className="min-w-0 flex-1 text-sm text-gray-600 sm:truncate">{n.message}</p>
+                <p className="shrink-0 text-xs text-gray-400">
                   {formatDistanceToNow(new Date(n.createdAt), { addSuffix: true })}
                 </p>
               </div>
@@ -114,7 +114,7 @@ export function NotificationsList({ items }: { items: Notif[] }) {
               <li
                 key={n.id}
                 className={cn(
-                  "flex gap-3 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm",
+                  "flex items-center gap-3 rounded-2xl border border-gray-100 bg-white px-4 py-3 shadow-sm",
                   !n.isRead && "border-orange-100 bg-orange-50/30"
                 )}
               >
@@ -132,7 +132,7 @@ export function NotificationsList({ items }: { items: Notif[] }) {
                   body
                 )}
 
-                <div className="flex shrink-0 flex-col gap-1">
+                <div className="flex shrink-0 flex-row items-center gap-1">
                   {!n.isRead && (
                     <button
                       type="button"
