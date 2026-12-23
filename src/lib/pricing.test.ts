@@ -66,7 +66,10 @@ function cfg(partial: Partial<PricingConfig> = {}): PricingConfig {
 describe("success fee by job value", () => {
   it("uses the default 5-band table", () => {
     expect(listSuccessFeeTiers(cfg())).toEqual(DEFAULT_SUCCESS_FEE_TIERS);
-    expect(calcSuccessFeeFromTiers(1, DEFAULT_SUCCESS_FEE_TIERS)).toBe(10);
+    expect(calcSuccessFeeFromTiers(1, DEFAULT_SUCCESS_FEE_TIERS)).toBe(2);
+    expect(calcSuccessFeeFromTiers(100, DEFAULT_SUCCESS_FEE_TIERS)).toBe(2);
+    expect(calcSuccessFeeFromTiers(100.5, DEFAULT_SUCCESS_FEE_TIERS)).toBe(10);
+    expect(calcSuccessFeeFromTiers(101, DEFAULT_SUCCESS_FEE_TIERS)).toBe(10);
     expect(calcSuccessFeeFromTiers(1000, DEFAULT_SUCCESS_FEE_TIERS)).toBe(10);
     expect(calcSuccessFeeFromTiers(1001, DEFAULT_SUCCESS_FEE_TIERS)).toBe(25);
     expect(calcSuccessFeeFromTiers(5000, DEFAULT_SUCCESS_FEE_TIERS)).toBe(25);

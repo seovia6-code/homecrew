@@ -50,7 +50,8 @@ export type PricePreview = {
 
 /** Default trader success fee by job value (GBP). */
 export const DEFAULT_SUCCESS_FEE_TIERS: SuccessFeeTier[] = [
-  { min: 1, max: 1000, fee: 10 },
+  { min: 1, max: 100, fee: 2 },
+  { min: 101, max: 1000, fee: 10 },
   { min: 1001, max: 5000, fee: 25 },
   { min: 5001, max: 10000, fee: 50 },
   { min: 10001, max: 25000, fee: 100 },
@@ -141,9 +142,9 @@ export function calcSuccessFeeFromTiers(
   const amount = Math.max(0, Number(jobValue) || 0);
   if (amount <= 0) return 0;
 
+  // First band whose upper limit covers the amount (also handles pence between bands, e.g. £100.50).
   const sorted = [...tiers].sort((a, b) => a.min - b.min);
   for (const tier of sorted) {
-    if (amount < tier.min) continue;
     if (tier.max == null || amount <= tier.max) return roundMoney(tier.fee);
   }
   return roundMoney(sorted[sorted.length - 1]?.fee ?? 0);
@@ -157,7 +158,6 @@ export function findSuccessFeeTier(
   if (amount <= 0) return null;
   const sorted = [...tiers].sort((a, b) => a.min - b.min);
   for (const tier of sorted) {
-    if (amount < tier.min) continue;
     if (tier.max == null || amount <= tier.max) return tier;
   }
   return sorted[sorted.length - 1] ?? null;
